@@ -496,27 +496,27 @@ def _fix_nested_routers(files: dict) -> dict:
     main_content = files[main_key]
     app_content = files[app_key]
     
-    has_router_main = "<BrowserRouter" in main_content or "<HashRouter" in main_content
-    has_router_app = "<BrowserRouter" in app_content or "<HashRouter" in app_content
+    has_router_main = "<BrowserRouter" in main_content or "<HashRouter" in main_content or "<Router" in main_content
+    has_router_app = "<BrowserRouter" in app_content or "<HashRouter" in app_content or "<Router" in app_content
     
     if has_router_main and has_router_app:
         logger.info("Auto-fixing nested React routers in App.jsx")
-        app_content = re.sub(r'<BrowserRouter[^>]*>', '<div className="app-wrapper">', app_content)
-        app_content = app_content.replace('</BrowserRouter>', '</div>')
-        app_content = re.sub(r'<HashRouter[^>]*>', '<div className="app-wrapper">', app_content)
-        app_content = app_content.replace('</HashRouter>', '</div>')
+        for tag in ["BrowserRouter", "HashRouter", "Router"]:
+            app_content = re.sub(fr'<{tag}[^>]*>', '<div className="app-wrapper">', app_content)
+            app_content = app_content.replace(f'</{tag}>', '</div>')
         files[app_key] = app_content
 
     # Fix BrowserRouter for GitHub Pages
-    if main_key and "<BrowserRouter>" in files[main_key]:
-        files[main_key] = files[main_key].replace("<BrowserRouter>", "<BrowserRouter basename={import.meta.env.BASE_URL}>")
-    elif main_key and "<BrowserRouter" in files[main_key] and "basename" not in files[main_key]:
-        files[main_key] = files[main_key].replace("<BrowserRouter", "<BrowserRouter basename={import.meta.env.BASE_URL}")
+    for tag in ["BrowserRouter", "Router"]:
+        if main_key and f"<{tag}>" in files[main_key]:
+            files[main_key] = files[main_key].replace(f"<{tag}>", f"<{tag} basename={{import.meta.env.BASE_URL}}>")
+        elif main_key and f"<{tag}" in files[main_key] and "basename" not in files[main_key]:
+            files[main_key] = files[main_key].replace(f"<{tag}", f"<{tag} basename={{import.meta.env.BASE_URL}}")
 
-    if app_key and "<BrowserRouter>" in files[app_key]:
-        files[app_key] = files[app_key].replace("<BrowserRouter>", "<BrowserRouter basename={import.meta.env.BASE_URL}>")
-    elif app_key and "<BrowserRouter" in files[app_key] and "basename" not in files[app_key]:
-        files[app_key] = files[app_key].replace("<BrowserRouter", "<BrowserRouter basename={import.meta.env.BASE_URL}")
+        if app_key and f"<{tag}>" in files[app_key]:
+            files[app_key] = files[app_key].replace(f"<{tag}>", f"<{tag} basename={{import.meta.env.BASE_URL}}>")
+        elif app_key and f"<{tag}" in files[app_key] and "basename" not in files[app_key]:
+            files[app_key] = files[app_key].replace(f"<{tag}", f"<{tag} basename={{import.meta.env.BASE_URL}}")
 
     return files
 
