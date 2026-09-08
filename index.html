@@ -1129,9 +1129,31 @@ function initParticles() {
 }
 
 // ═══ INIT ═══
-if (TOKEN) { enterApp(); }
+// Validate token with server before auto-entering the app
+async function validateAndEnter() {
+  if (!TOKEN) return; // No token — stay on login page
+  try {
+    const r = await fetch(API + '/chat/history/', {
+      headers: { 'Authorization': 'Bearer ' + TOKEN }
+    });
+    if (r.ok) {
+      enterApp();
+      loadRecentBuilds();
+    } else {
+      // Token expired or invalid — force login
+      TOKEN = ''; USERNAME = '';
+      localStorage.removeItem('via_token');
+      localStorage.removeItem('via_user');
+    }
+  } catch (e) {
+    // Server unreachable — force login
+    TOKEN = ''; USERNAME = '';
+    localStorage.removeItem('via_token');
+    localStorage.removeItem('via_user');
+  }
+}
+validateAndEnter();
 document.addEventListener('DOMContentLoaded', () => {
-  if (TOKEN) loadRecentBuilds();
   // Particles disabled for a cleaner, professional look
 });
 </script>
