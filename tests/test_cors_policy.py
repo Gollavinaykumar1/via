@@ -26,3 +26,17 @@ def test_production_defaults_to_same_origin_only():
 
 def test_unknown_environment_does_not_enable_localhost_origins():
     assert resolve_cors_origins("", "staging") == []
+
+
+def test_wildcard_origin_is_rejected_when_credentials_are_enabled():
+    import pytest
+
+    with pytest.raises(ValueError, match="Wildcard CORS origins"):
+        resolve_cors_origins("*", "production")
+
+
+def test_malformed_origin_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="Invalid CORS origin"):
+        resolve_cors_origins("https://example.com/path", "production")
