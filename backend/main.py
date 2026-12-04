@@ -31,10 +31,11 @@ from backend.core.hierarchy import get_active_structure, get_full_chart
 from backend.core.ws_manager import ws_manager
 from backend.core.inter_agent_bus import InterAgentBus
 from backend.core.logger import logger
-from backend.core.config import APP_VERSION
+from backend.core.config import APP_VERSION, CORS_ALLOWED_ORIGINS
 from backend.core.memory_store import save_agent_memory, get_agent_memory, get_all_memories
 from backend.core.fullstack_builder import detect_app_type, generate_backend_files_llm
 from backend.core.intent_detector import detect_intent
+from backend.core.action_policy import detect_external_actions
 from backend.core import chat_engine
 from backend.database.db import (
     init_db, close_db,
@@ -62,7 +63,13 @@ app = FastAPI(
     version=APP_VERSION,
 )
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
+)
 app.add_middleware(BaseHTTPMiddleware, dispatch=rate_limit_middleware)
 app.include_router(meeting_router)
 app.include_router(template_router)
@@ -88,6 +95,8 @@ class DeployRequest(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=5000)
     history: Optional[List[dict]] = None
+    push_to_github: bool = False
+    deploy_to_render: bool = False
 
 
 # ── Startup Repo Fix ──────────────────────────────────────────────────────────
@@ -546,8 +555,7 @@ async def register(user: UserCreate):
     expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
     await save_auth_code(email, code, 'verify', expires_at)
 
-    # Log the code and send email
-    logger.info(f"[EMAIL VERIFICATION] Code for {email}: {code} (expires: {expires_at} UTC)")
+    logger.info("Email verification code issued; expires in 15 minutes.")
     await send_verification_email(email, code)
 
     return {"message": "Registration successful. Please check your email for the 6-digit verification code.",
@@ -596,7 +604,7 @@ async def forgot_password(payload: dict):
         code = ''.join(random.choices(string.digits, k=6))
         expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
         await save_auth_code(email, code, 'reset', expires_at)
-        logger.info(f"[PASSWORD RESET] Code for {email}: {code} (expires: {expires_at} UTC)")
+        logger.info("Password reset code issued; expires in 15 minutes.")
         await send_reset_password_email(email, code)
 
     return {"message": "If an account with that email exists, a 6-digit reset code has been sent to your email."}
@@ -842,20 +850,60 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
 
             backend_files = await generate_backend_files_llm(task, app_type)
 
-            phase5 = {"phase5_ran": False}
+            action_intent = detect_external_actions(message)
+            publish_requested = (
+                request.push_to_github
+                or request.deploy_to_render
+                or action_intent["push_to_github"]
+                or action_intent["deploy_to_render"]
+            )
+            render_deploy_requested = (
+                request.deploy_to_render or action_intent["deploy_to_render"]
+            )
+            deployment_requested = (
+                action_intent["deployment_requested"] or request.deploy_to_render
+            )
+
+            phase5 = {
+                "phase5_ran": False,
+                "note": "External publishing was not requested; generated files remain in the VIA workspace."
+            }
             dept_path = _extract_frontend_path(dept_output)
-            if dept_path:
+            if publish_requested and dept_path:
                 phase5 = await asyncio.to_thread(
                     github_pusher.push_project, task, dept_path, "", backend_files
                 )
+            elif publish_requested:
+                phase5 = {
+                    "phase5_ran": False,
+                    "error": "No deployable frontend files found."
+                }
 
-            phase6 = {"phase6_ran": False}
+            phase6 = {
+                "phase6_ran": False,
+                "note": "Render deployment was not explicitly requested."
+            }
             repo_url = phase5.get("repo_url", "")
             repo_name = phase5.get("repo_name", "")
-            if repo_url and app_type != "frontend":
+            if render_deploy_requested and repo_url and app_type != "frontend":
                 phase6 = await asyncio.to_thread(
                     render_deployer.deploy, task, repo_url, repo_name
                 )
+            elif render_deploy_requested and app_type == "frontend":
+                phase6 = {
+                    "phase6_ran": False,
+                    "note": "Frontend-only project; GitHub Pages is the configured publishing target."
+                }
+            elif render_deploy_requested and not repo_url:
+                phase6 = {
+                    "phase6_ran": False,
+                    "error": "GitHub publishing must succeed before Render deployment."
+                }
+            elif deployment_requested and not render_deploy_requested:
+                phase6 = {
+                    "phase6_ran": False,
+                    "note": "A deployment was requested, but the target provider was not explicitly set to Render. No external deployment was started."
+                }
 
             github_pages_url = f"https://{github_pusher.username}.github.io/{repo_name}/" if repo_name else ""
             render_url = phase6.get("live_url", "")
@@ -902,8 +950,12 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 via_msg += f"- ⚡ Backend: {render_url}\n"
                 via_msg += f"- 📚 API Docs: {render_url}/docs\n"
 
-            if not github_pages_url and not render_url:
-                via_msg += "⚠️ Deployment didn't produce live URLs. Check GitHub/Render config.\n"
+            if deployment_requested and not render_deploy_requested:
+                via_msg += "⚠️ **Deployment not started:** Specify the supported target provider explicitly. This workflow currently has a Render adapter; AWS deployment for generated apps is not implemented here.\n"
+            elif not github_pages_url and not render_url and not publish_requested and not render_deploy_requested:
+                via_msg += "🔒 **External actions:** No GitHub repository was created and no cloud deployment was started. The generated project remains in the VIA workspace.\n"
+            elif publish_requested and not github_pages_url and not render_url:
+                via_msg += "⚠️ Publishing did not produce live URLs. Check the GitHub publishing result.\n"
 
             try:
                 await save_chat_message(username, "assistant", via_msg, "build")
@@ -923,6 +975,13 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     "frontend": github_pages_url,
                     "backend": render_url,
                     "api_docs": f"{render_url}/docs" if render_url else "",
+                },
+                "external_actions": {
+                    "github_publish_requested": publish_requested,
+                    "render_deploy_requested": render_deploy_requested,
+                    "deployment_requested": deployment_requested,
+                    "github_result": phase5,
+                    "render_result": phase6,
                 },
                 "duration_seconds": total_dur,
             }

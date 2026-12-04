@@ -55,3 +55,15 @@ class TestEdgeCases:
     def test_mixed_signals_build_wins(self):
         result = detect_intent("Build a project management tool with API backend and frontend dashboard")
         assert result == "build"
+
+
+def test_create_a_plan_is_analysis_not_build():
+    assert detect_intent("Create a plan for my startup") == "analyze"
+
+
+def test_create_a_business_plan_is_analysis_not_build():
+    assert detect_intent("Create a business plan for an AI startup") == "analyze"
+
+
+def test_concrete_app_creation_remains_build():
+    assert detect_intent("Create a React dashboard for inventory management") == "build"
