@@ -11,6 +11,14 @@ Development: http://localhost:8000
 Production:  your configured AWS-hosted VIA API URL
 ```
 
+
+## CORS Configuration
+
+- Configure cross-origin browser clients with the comma-separated `CORS_ALLOWED_ORIGINS` environment variable.
+- Development defaults allow the local Vite ports `5173` and `5174`.
+- Production defaults to same-origin access unless explicit origins are configured.
+- Wildcard origins are rejected because VIA uses credentialed requests.
+
 ## Authentication
 
 VIA uses **JWT (JSON Web Tokens)** for authentication. Include the token in the `Authorization` header:
