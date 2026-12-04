@@ -31,7 +31,7 @@ from backend.core.hierarchy import get_active_structure, get_full_chart
 from backend.core.ws_manager import ws_manager
 from backend.core.inter_agent_bus import InterAgentBus
 from backend.core.logger import logger
-from backend.core.config import APP_VERSION
+from backend.core.config import APP_VERSION, CORS_ALLOWED_ORIGINS
 from backend.core.memory_store import save_agent_memory, get_agent_memory, get_all_memories
 from backend.core.fullstack_builder import detect_app_type, generate_backend_files_llm
 from backend.core.intent_detector import detect_intent
@@ -63,7 +63,7 @@ app = FastAPI(
     version=APP_VERSION,
 )
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(\n    CORSMiddleware,\n    allow_origins=CORS_ALLOWED_ORIGINS,\n    allow_credentials=True,\n    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],\n    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],\n)
 app.add_middleware(BaseHTTPMiddleware, dispatch=rate_limit_middleware)
 app.include_router(meeting_router)
 app.include_router(template_router)
