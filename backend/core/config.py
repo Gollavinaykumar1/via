@@ -12,7 +12,7 @@ LLM_RETRY_DELAY        = int(os.getenv("LLM_RETRY_DELAY", "2"))
 # Groq cloud LLM (alternative to local Ollama)
 USE_GROQ               = os.getenv("USE_GROQ", "false").lower() == "true"
 GROQ_API_KEY           = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL             = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL             = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 POSTGRES_HOST          = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT          = int(os.getenv("POSTGRES_PORT", "5432"))
