@@ -1,5 +1,3 @@
-import os
-
 from backend.core.code_runner import (
     install_requirements,
     run_phase4_checks,
