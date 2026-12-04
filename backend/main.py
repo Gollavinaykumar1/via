@@ -63,7 +63,13 @@ app = FastAPI(
     version=APP_VERSION,
 )
 
-app.add_middleware(\n    CORSMiddleware,\n    allow_origins=CORS_ALLOWED_ORIGINS,\n    allow_credentials=True,\n    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],\n    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],\n)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
+)
 app.add_middleware(BaseHTTPMiddleware, dispatch=rate_limit_middleware)
 app.include_router(meeting_router)
 app.include_router(template_router)
