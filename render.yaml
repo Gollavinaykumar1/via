@@ -38,6 +38,8 @@ services:
           property: connectionString
       - key: USE_GROQ
         value: "true"
+      - key: GROQ_MODEL
+        value: "openai/gpt-oss-120b"
       - key: USE_GEMINI
         value: "false"
       - key: USE_ANTHROPIC
@@ -72,6 +74,8 @@ services:
           property: connectionString
       - key: USE_GROQ
         value: "true"
+      - key: GROQ_MODEL
+        value: "openai/gpt-oss-120b"
       - key: USE_GEMINI
         value: "false"
       - key: USE_ANTHROPIC
