@@ -61,7 +61,6 @@ async def _async_pipeline(job_id: str, task: str, username: str) -> dict:
     raw_llm     = ceo.get("_raw_llm_response",   "")
     extracted   = ceo.get("_extracted_json",      {})
 
-    tracer.add_memory_injection(3)
     tracer.add_ceo_decision(short_term, long_term, ceo_depts)
 
     final_depts, was_scaled, scale_reason = autonomous_scale(task, ceo_depts)
@@ -69,6 +68,13 @@ async def _async_pipeline(job_id: str, task: str, username: str) -> dict:
         tracer.add_scaling_decision(ceo_depts, final_depts, scale_reason)
 
     dept_output = await execute_agents(final_depts, task, ceo_strategy=short_term)
+    memory_records_injected = sum(
+        data.get("memory_records_injected", 0)
+        for data in dept_output.values()
+        if isinstance(data, dict)
+    )
+    if memory_records_injected:
+        tracer.add_memory_injection(memory_records_injected)
     total_dur   = round(time.time() - t_start, 2)
 
     success = sum(1 for v in dept_output.values() if v.get("status") == "success")
