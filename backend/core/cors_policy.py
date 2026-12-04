@@ -1,9 +1,25 @@
+from urllib.parse import urlparse
+
+
 def resolve_cors_origins(configured_origins: str, app_env: str) -> list[str]:
     """Resolve explicit CORS origins; never use a wildcard with credentials."""
     origins = []
     for value in (configured_origins or "").split(","):
         origin = value.strip().rstrip("/")
-        if origin and origin not in origins:
+        if not origin:
+            continue
+        if origin == "*":
+            raise ValueError("Wildcard CORS origins are not allowed when credentials are enabled.")
+        parsed = urlparse(origin)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(f"Invalid CORS origin: {origin}")
+        if origin not in origins:
             origins.append(origin)
 
     if origins:
