@@ -1,7 +1,7 @@
 from backend.core.code_runner import (
     install_requirements,
     run_phase4_checks,
-    test_imports,
+    test_imports as run_import_check,
 )
 
 
@@ -14,7 +14,7 @@ def test_import_check_never_executes_generated_module(tmp_path):
         encoding="utf-8",
     )
 
-    report = test_imports(str(tmp_path))
+    report = run_import_check(str(tmp_path))
 
     assert report["execution_performed"] is False
     assert report["verification"] == "not_run_requires_sandbox"
