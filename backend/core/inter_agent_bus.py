@@ -25,7 +25,7 @@ class InterAgentBus:
         "devops":       ["backend", "architecture"],
         "ai_research":  ["architecture", "backend"],
         "architecture": [],
-        "backend":      []
+        "backend":      ["architecture"]
     }
 
     def __init__(self):
