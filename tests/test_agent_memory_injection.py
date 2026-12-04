@@ -45,7 +45,7 @@ async def test_execute_agents_reports_zero_when_no_memory_exists(monkeypatch):
     async def fake_agent(**kwargs):
         return {"summary": "Fresh work"}
 
-    async def fake_get_agent_memory(_agent, _limit):
+    async def fake_get_agent_memory(_agent, limit):
         return []
 
     async def no_sleep(_seconds):
