@@ -21,11 +21,13 @@ class InterAgentBus:
     # Defines which agents read whose output
     # Format: {consumer: [producers it depends on]}
     DEPENDENCIES = {
-        "security":     ["backend"],
+        "security":     ["architecture", "backend"],
         "devops":       ["backend", "architecture"],
         "ai_research":  ["architecture", "backend"],
         "architecture": [],
-        "backend":      ["architecture"]
+        "backend":      ["architecture"],
+        "frontend":    ["architecture", "backend"],
+        "presentation": ["architecture", "backend", "frontend", "security", "devops", "ai_research", "hr", "finance", "marketing"]
     }
 
     def __init__(self):
