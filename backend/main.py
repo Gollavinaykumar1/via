@@ -845,20 +845,60 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
 
             backend_files = await generate_backend_files_llm(task, app_type)
 
-            phase5 = {"phase5_ran": False}
+            action_intent = detect_external_actions(message)
+            publish_requested = (
+                request.push_to_github
+                or request.deploy_to_render
+                or action_intent["push_to_github"]
+                or action_intent["deploy_to_render"]
+            )
+            render_deploy_requested = (
+                request.deploy_to_render or action_intent["deploy_to_render"]
+            )
+            deployment_requested = (
+                action_intent["deployment_requested"] or request.deploy_to_render
+            )
+
+            phase5 = {
+                "phase5_ran": False,
+                "note": "External publishing was not requested; generated files remain in the VIA workspace."
+            }
             dept_path = _extract_frontend_path(dept_output)
-            if dept_path:
+            if publish_requested and dept_path:
                 phase5 = await asyncio.to_thread(
                     github_pusher.push_project, task, dept_path, "", backend_files
                 )
+            elif publish_requested:
+                phase5 = {
+                    "phase5_ran": False,
+                    "error": "No deployable frontend files found."
+                }
 
-            phase6 = {"phase6_ran": False}
+            phase6 = {
+                "phase6_ran": False,
+                "note": "Render deployment was not explicitly requested."
+            }
             repo_url = phase5.get("repo_url", "")
             repo_name = phase5.get("repo_name", "")
-            if repo_url and app_type != "frontend":
+            if render_deploy_requested and repo_url and app_type != "frontend":
                 phase6 = await asyncio.to_thread(
                     render_deployer.deploy, task, repo_url, repo_name
                 )
+            elif render_deploy_requested and app_type == "frontend":
+                phase6 = {
+                    "phase6_ran": False,
+                    "note": "Frontend-only project; GitHub Pages is the configured publishing target."
+                }
+            elif render_deploy_requested and not repo_url:
+                phase6 = {
+                    "phase6_ran": False,
+                    "error": "GitHub publishing must succeed before Render deployment."
+                }
+            elif deployment_requested and not render_deploy_requested:
+                phase6 = {
+                    "phase6_ran": False,
+                    "note": "A deployment was requested, but the target provider was not explicitly set to Render. No external deployment was started."
+                }
 
             github_pages_url = f"https://{github_pusher.username}.github.io/{repo_name}/" if repo_name else ""
             render_url = phase6.get("live_url", "")
@@ -905,8 +945,12 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 via_msg += f"- ⚡ Backend: {render_url}\n"
                 via_msg += f"- 📚 API Docs: {render_url}/docs\n"
 
-            if not github_pages_url and not render_url:
-                via_msg += "⚠️ Deployment didn't produce live URLs. Check GitHub/Render config.\n"
+            if not github_pages_url and not render_url and not publish_requested and not render_deploy_requested:
+                via_msg += "🔒 **External actions:** No GitHub repository was created and no cloud deployment was started. The generated project remains in the VIA workspace.\n"
+            elif deployment_requested and not render_deploy_requested:
+                via_msg += "⚠️ **Deployment not started:** Specify the supported target provider explicitly. This workflow currently has a Render adapter; AWS deployment for generated apps is not implemented here.\n"
+            elif publish_requested and not github_pages_url and not render_url:
+                via_msg += "⚠️ Publishing did not produce live URLs. Check the GitHub publishing result.\n"
 
             try:
                 await save_chat_message(username, "assistant", via_msg, "build")
@@ -926,6 +970,13 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     "frontend": github_pages_url,
                     "backend": render_url,
                     "api_docs": f"{render_url}/docs" if render_url else "",
+                },
+                "external_actions": {
+                    "github_publish_requested": publish_requested,
+                    "render_deploy_requested": render_deploy_requested,
+                    "deployment_requested": deployment_requested,
+                    "github_result": phase5,
+                    "render_result": phase6,
                 },
                 "duration_seconds": total_dur,
             }
