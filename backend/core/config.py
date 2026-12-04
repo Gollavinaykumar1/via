@@ -19,7 +19,20 @@ POSTGRES_PORT          = int(os.getenv("POSTGRES_PORT", "5432"))
 POSTGRES_DB            = os.getenv("POSTGRES_DB", "ai_digital_team")
 POSTGRES_USER          = os.getenv("POSTGRES_USER", "ai_admin")
 POSTGRES_PASSWORD      = os.getenv("POSTGRES_PASSWORD", "")
-DATABASE_URL           = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+
+# Prefer the managed database URL supplied by Render; retain local settings.
+POSTGRES_URL           = (
+    os.getenv("POSTGRES_URL")
+    or os.getenv("DATABASE_URL")
+    or os.getenv("RENDER_DATABASE_URL")
+    or ""
+).strip()
+if POSTGRES_URL.startswith("postgres://"):
+    POSTGRES_URL = POSTGRES_URL.replace("postgres://", "postgresql://", 1)
+DATABASE_URL           = POSTGRES_URL or (
+    f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}"
+    f"@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+)
 
 REDIS_URL              = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 CELERY_BROKER_URL      = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
