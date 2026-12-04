@@ -40,6 +40,8 @@ services:
         value: "true"
       - key: GROQ_MODEL
         value: "openai/gpt-oss-120b"
+      - key: GROQ_API_KEY
+        sync: false
       - key: USE_GEMINI
         value: "false"
       - key: USE_ANTHROPIC
@@ -53,6 +55,14 @@ services:
     envVars:
       - key: APP_ENV
         value: "production"
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_USERNAME
+        value: "Gollavinaykumar1"
+      - key: RENDER_API_KEY
+        sync: false
       - key: POSTGRES_URL
         fromDatabase:
           name: via-db
@@ -76,6 +86,8 @@ services:
         value: "true"
       - key: GROQ_MODEL
         value: "openai/gpt-oss-120b"
+      - key: GROQ_API_KEY
+        sync: false
       - key: USE_GEMINI
         value: "false"
       - key: USE_ANTHROPIC
