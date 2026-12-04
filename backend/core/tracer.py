@@ -11,7 +11,7 @@ class ExecutionTracer:
         self._r("ORCHESTRATOR", "Task received", {"task": task})
 
     def add_memory_injection(self, count: int):
-        self._r("CEO_AGENT", "Company memory injected", {"records_injected": count})
+        self._r("MEMORY_STORE", "Agent memory injected", {"records_injected": count})
 
     def add_ceo_decision(self, short_term, long_term, departments):
         self._r("CEO_AGENT", "Strategic decision made", {
