@@ -8,7 +8,7 @@
 
 ```
 Development: http://localhost:8000
-Production:  https://your-render-app.onrender.com
+Production:  your configured AWS-hosted VIA API URL
 ```
 
 ## Authentication
@@ -99,15 +99,19 @@ Platform metadata.
 
 ## Protected Endpoints (JWT Required)
 
+> The numeric `confidence` field in current agent responses is a heuristic output-completeness proxy, not a calibrated probability of correctness. Generated-code checks must be interpreted using their explicit verification status.
+
 ### `POST /chat/`
 
-**Unified chat endpoint** — automatically routes to Chat, Build, or Analyze mode based on intent detection.
+**Unified chat endpoint** — automatically routes to Chat, Build, or Analyze mode based on intent detection. Build requests do not publish or deploy externally unless explicitly requested.
 
 **Request:**
 ```json
 {
   "message": "string (1-5000 chars, required)",
-  "history": [{"role": "user", "message": "..."}]  // optional
+  "history": [{"role": "user", "message": "..."}],  // optional
+  "push_to_github": false,  // optional; default false
+  "deploy_to_render": false // optional; default false
 }
 ```
 
@@ -136,6 +140,7 @@ Platform metadata.
     "backend": "https://app.onrender.com",
     "api_docs": "https://app.onrender.com/docs"
   },
+  "external_actions": {"github_publish_requested": false, "render_deploy_requested": false},
   "duration_seconds": 45.2
 }
 ```
