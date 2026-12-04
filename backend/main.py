@@ -945,10 +945,10 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 via_msg += f"- ⚡ Backend: {render_url}\n"
                 via_msg += f"- 📚 API Docs: {render_url}/docs\n"
 
-            if not github_pages_url and not render_url and not publish_requested and not render_deploy_requested:
-                via_msg += "🔒 **External actions:** No GitHub repository was created and no cloud deployment was started. The generated project remains in the VIA workspace.\n"
-            elif deployment_requested and not render_deploy_requested:
+            if deployment_requested and not render_deploy_requested:
                 via_msg += "⚠️ **Deployment not started:** Specify the supported target provider explicitly. This workflow currently has a Render adapter; AWS deployment for generated apps is not implemented here.\n"
+            elif not github_pages_url and not render_url and not publish_requested and not render_deploy_requested:
+                via_msg += "🔒 **External actions:** No GitHub repository was created and no cloud deployment was started. The generated project remains in the VIA workspace.\n"
             elif publish_requested and not github_pages_url and not render_url:
                 via_msg += "⚠️ Publishing did not produce live URLs. Check the GitHub publishing result.\n"
 
