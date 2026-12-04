@@ -555,8 +555,7 @@ async def register(user: UserCreate):
     expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
     await save_auth_code(email, code, 'verify', expires_at)
 
-    # Log the code and send email
-    logger.info(f"[EMAIL VERIFICATION] Code for {email}: {code} (expires: {expires_at} UTC)")
+    logger.info("Email verification code issued; expires in 15 minutes.")
     await send_verification_email(email, code)
 
     return {"message": "Registration successful. Please check your email for the 6-digit verification code.",
@@ -605,7 +604,7 @@ async def forgot_password(payload: dict):
         code = ''.join(random.choices(string.digits, k=6))
         expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
         await save_auth_code(email, code, 'reset', expires_at)
-        logger.info(f"[PASSWORD RESET] Code for {email}: {code} (expires: {expires_at} UTC)")
+        logger.info("Password reset code issued; expires in 15 minutes.")
         await send_reset_password_email(email, code)
 
     return {"message": "If an account with that email exists, a 6-digit reset code has been sent to your email."}
