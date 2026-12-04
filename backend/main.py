@@ -35,6 +35,7 @@ from backend.core.config import APP_VERSION
 from backend.core.memory_store import save_agent_memory, get_agent_memory, get_all_memories
 from backend.core.fullstack_builder import detect_app_type, generate_backend_files_llm
 from backend.core.intent_detector import detect_intent
+from backend.core.action_policy import detect_external_actions
 from backend.core import chat_engine
 from backend.database.db import (
     init_db, close_db,
@@ -88,6 +89,8 @@ class DeployRequest(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=5000)
     history: Optional[List[dict]] = None
+    push_to_github: bool = False
+    deploy_to_render: bool = False
 
 
 # ── Startup Repo Fix ──────────────────────────────────────────────────────────
