@@ -20,7 +20,8 @@ def detect_external_actions(message: str) -> dict:
     )
     deploy_requested = bool(
         re.search(r"\bdeploy\b|\bgo\s+live\b|\bput\s+(?:it|this)\s+live\b|"
-                  r"\bmake\s+(?:it|this)\s+live\b|\blaunch\s+(?:it|the\s+app|the\s+website)\b",
+                  r"\bmake\s+(?:it|this)\s+live\b|\bpublish\b.{0,30}\b(?:online|live)\b|"
+                  r"\blaunch\s+(?:(?:my|our|the|a)\s+)?(?:app|website|site|application)\b",
                   text)
     )
     deploy_to_render = bool(
