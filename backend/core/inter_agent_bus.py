@@ -24,7 +24,7 @@ class InterAgentBus:
         "security":     ["backend"],
         "devops":       ["backend", "architecture"],
         "ai_research":  ["architecture", "backend"],
-        "architecture": ["backend"],
+        "architecture": [],
         "backend":      []
     }
 
