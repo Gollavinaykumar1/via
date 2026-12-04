@@ -2,12 +2,12 @@
 # Strategy: Groq for all planning/logic agents (fast, 30 RPM free)
 #           Gemini for frontend agent only (quality UI code)
 import asyncio, requests, time, os
-from .config import MODEL_NAME, OLLAMA_URL, REQUEST_TIMEOUT, LLM_MAX_RETRIES, LLM_RETRY_DELAY
+from .config import (MODEL_NAME, OLLAMA_URL, REQUEST_TIMEOUT, LLM_MAX_RETRIES, LLM_RETRY_DELAY, USE_GROQ as CONFIG_USE_GROQ, GROQ_API_KEY as CONFIG_GROQ_API_KEY, GROQ_MODEL as CONFIG_GROQ_MODEL)
 from .logger import logger
 
-USE_GROQ      = os.getenv("USE_GROQ", "false").lower() == "true"
-GROQ_API_KEY  = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL    = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+USE_GROQ      = CONFIG_USE_GROQ
+GROQ_API_KEY  = CONFIG_GROQ_API_KEY
+GROQ_MODEL    = os.getenv("GROQ_MODEL", CONFIG_GROQ_MODEL)
 GROQ_MAX_TOK  = int(os.getenv("GROQ_MAX_TOKENS", "4000"))
 GROQ_TEMP     = float(os.getenv("GROQ_TEMPERATURE", "0.7"))
 GROQ_URL      = "https://api.groq.com/openai/v1/chat/completions"

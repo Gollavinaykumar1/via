@@ -23,7 +23,15 @@ def _make_task():
         """
         logger.info(f"Celery task started | job={job_id} | user={username}")
         try:
-            result = asyncio.run(_async_pipeline(job_id, task, username))
+            async def _run_and_close():
+                from backend.database.db import close_db
+                try:
+                    return await _async_pipeline(job_id, task, username)
+                finally:
+                    # asyncpg pools are bound to the event loop that created them.
+                    await close_db()
+
+            result = asyncio.run(_run_and_close())
             return result
         except Exception as e:
             logger.error(f"Celery task failed | job={job_id} | {e}")
@@ -102,6 +110,9 @@ async def _async_pipeline(job_id: str, task: str, username: str) -> dict:
 
 
 async def _mark_failed(job_id: str, error: str):
-    from backend.database.db import init_db, update_job
-    await init_db()
-    await update_job(job_id, "failed", error=error)
+    from backend.database.db import init_db, update_job, close_db
+    try:
+        await init_db()
+        await update_job(job_id, "failed", error=error)
+    finally:
+        await close_db()

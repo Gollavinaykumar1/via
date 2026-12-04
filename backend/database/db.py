@@ -4,7 +4,10 @@
 import json
 import os
 import aiosqlite
-from backend.core.config import POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+from backend.core.config import (
+    POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER,
+    POSTGRES_PASSWORD, DATABASE_URL, APP_ENV,
+)
 from backend.core.logger import logger
 
 _pool = None
@@ -22,37 +25,56 @@ async def get_pool():
 async def init_db():
     global _pool, _sqlite_path, _using_sqlite
 
-    # Try PostgreSQL first
+    if _pool is not None:
+        return
+
     try:
         import asyncpg
-        _pool = await asyncpg.create_pool(
-            host=POSTGRES_HOST, port=POSTGRES_PORT, database=POSTGRES_DB,
-            user=POSTGRES_USER, password=POSTGRES_PASSWORD,
-            min_size=2, max_size=10, command_timeout=60
-        )
+        dsn = DATABASE_URL.strip()
+        if dsn.startswith("postgres://"):
+            dsn = dsn.replace("postgres://", "postgresql://", 1)
+        dsn = dsn.replace("postgresql+asyncpg://", "postgresql://", 1)
+        if dsn.startswith("postgresql://"):
+            _pool = await asyncpg.create_pool(
+                dsn=dsn, min_size=2, max_size=10, command_timeout=60
+            )
+        else:
+            _pool = await asyncpg.create_pool(
+                host=POSTGRES_HOST, port=POSTGRES_PORT, database=POSTGRES_DB,
+                user=POSTGRES_USER, password=POSTGRES_PASSWORD,
+                min_size=2, max_size=10, command_timeout=60
+            )
         _using_sqlite = False
         logger.info("PostgreSQL pool initialized.")
         await _create_tables_pg()
         return
     except Exception as e:
-        logger.warning(f"PostgreSQL unavailable ({e}). Falling back to SQLite.")
+        _pool = None
+        if APP_ENV.lower() == "production":
+            raise RuntimeError(
+                "PostgreSQL is unavailable in production; refusing ephemeral SQLite fallback."
+            ) from e
+        logger.warning(f"PostgreSQL unavailable ({e}). Falling back to SQLite in development.")
 
-    # Fallback: SQLite
-    _sqlite_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "via_local.db")
+    _sqlite_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "..", "via_local.db"
+    )
     _using_sqlite = True
-    _pool = True  # sentinel so get_pool() doesn't crash
+    _pool = True
     logger.info(f"Using SQLite at {_sqlite_path}")
     await _create_tables_sqlite()
 
 
 async def close_db():
-    global _pool, _using_sqlite
+    global _pool
     if _pool and not _using_sqlite:
         try:
             await _pool.close()
             logger.info("DB pool closed.")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"DB pool close warning: {e}")
+    _pool = None
 
 
 # ─── Helper: get a sqlite connection ──────────────────────────────────────────

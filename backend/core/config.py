@@ -12,14 +12,27 @@ LLM_RETRY_DELAY        = int(os.getenv("LLM_RETRY_DELAY", "2"))
 # Groq cloud LLM (alternative to local Ollama)
 USE_GROQ               = os.getenv("USE_GROQ", "false").lower() == "true"
 GROQ_API_KEY           = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL             = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL             = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 POSTGRES_HOST          = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT          = int(os.getenv("POSTGRES_PORT", "5432"))
 POSTGRES_DB            = os.getenv("POSTGRES_DB", "ai_digital_team")
 POSTGRES_USER          = os.getenv("POSTGRES_USER", "ai_admin")
 POSTGRES_PASSWORD      = os.getenv("POSTGRES_PASSWORD", "")
-DATABASE_URL           = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+
+# Prefer the managed database URL supplied by Render; retain local settings.
+POSTGRES_URL           = (
+    os.getenv("POSTGRES_URL")
+    or os.getenv("DATABASE_URL")
+    or os.getenv("RENDER_DATABASE_URL")
+    or ""
+).strip()
+if POSTGRES_URL.startswith("postgres://"):
+    POSTGRES_URL = POSTGRES_URL.replace("postgres://", "postgresql://", 1)
+DATABASE_URL           = POSTGRES_URL or (
+    f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}"
+    f"@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+)
 
 REDIS_URL              = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 CELERY_BROKER_URL      = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🚀 VIA — Virtual Intelligence Agents
 
 > **Autonomous AI Digital Enterprise Platform** — A fully autonomous AI-powered MNC that builds, deploys, and manages software through coordinated multi-agent execution.
@@ -195,6 +194,3 @@ See `.env.example` for all required variables. Key ones:
 ---
 
 *Built with ❤️ by VIA — Autonomous AI Digital Team*
-=======
-# via
->>>>>>> 2600c44eb1ab270bb4abe61696ef73b485a8dc0f
