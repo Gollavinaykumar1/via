@@ -3,7 +3,7 @@
 #
 # Enables departments to share context with each other BEFORE final output.
 # Example flow:
-#   - backend finishes → shares API design summary → security reads it
+#   - architecture finishes → shares system design → backend reads it
 #   - security finishes → shares threat model → devops reads it
 #   - architecture finishes → shares system design → backend refines
 #
