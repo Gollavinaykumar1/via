@@ -38,3 +38,18 @@ def test_deployment_as_a_feature_name_is_not_a_deploy_instruction():
     actions = detect_external_actions("Create a deployment monitoring dashboard")
 
     assert actions["deployment_requested"] is False
+
+
+def test_publish_online_without_provider_does_not_start_deployment():
+    actions = detect_external_actions("Publish this website online")
+
+    assert actions["deployment_requested"] is True
+    assert actions["push_to_github"] is False
+    assert actions["deploy_to_render"] is False
+
+
+def test_launch_my_website_is_recognized_as_deployment_intent():
+    actions = detect_external_actions("Launch my website")
+
+    assert actions["deployment_requested"] is True
+    assert actions["deploy_to_render"] is False
