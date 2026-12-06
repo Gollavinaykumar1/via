@@ -634,7 +634,7 @@ async def forgot_password(payload: dict):
     user = await get_user_by_email(email)
     # Always return success to avoid revealing if email exists (security)
     if user:
-        code = ''.join(random.choices(string.digits, k=6))
+        code = f'{secrets.randbelow(1_000_000):06d}'
         expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
         await save_auth_code(email, code, 'reset', expires_at)
         logger.info("Password reset code issued; expires in 15 minutes.")
