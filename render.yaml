@@ -17,10 +17,26 @@ services:
     envVars:
       - key: APP_ENV
         value: production
-      - key: POSTGRES_URL
+      - key: POSTGRES_HOST
         fromDatabase:
           name: via-db
-          property: connectionString
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: via-db
+          property: port
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: via-db
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: via-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: via-db
+          property: password
       - key: REDIS_URL
         fromService:
           type: redis
