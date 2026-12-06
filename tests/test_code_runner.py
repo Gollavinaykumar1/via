@@ -53,3 +53,31 @@ def test_phase4_marks_deferred_dependencies_as_partial(tmp_path):
     assert report["requirements_install"]["deferred"] is True
     assert report["verification_status"] == "partial"
     assert report["overall_passed"] is False
+
+
+def test_live_url_check_rejects_not_found_responses(monkeypatch):
+    import requests
+    from backend.core.code_runner import check_live_url
+
+    class Response:
+        status_code = 404
+
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: Response())
+    report = check_live_url("https://example.invalid/missing", retries=1, wait=0)
+
+    assert report["reachable"] is False
+    assert "404" in report["error"]
+
+
+def test_live_url_check_accepts_successful_2xx_responses(monkeypatch):
+    import requests
+    from backend.core.code_runner import check_live_url
+
+    class Response:
+        status_code = 200
+
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: Response())
+    report = check_live_url("https://example.invalid/health", retries=1, wait=0)
+
+    assert report["reachable"] is True
+    assert report["status_code"] == 200
