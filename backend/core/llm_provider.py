@@ -57,14 +57,17 @@ class LLMProvider:
         self.use_anthropic = USE_ANTHROPIC
         self.use_gemini  = USE_GEMINI
 
+        if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+            logger.info(f"LLM Provider | NVIDIA NIM primary | model={NVIDIA_NIM_MODEL}")
+        elif USE_NVIDIA_NIM:
+            logger.info("LLM Provider | NVIDIA NIM enabled but API key missing; configured fallback chain active")
+        if self.use_anthropic:
+            logger.info(f"LLM fallback | Anthropic | model={ANTHROPIC_MODEL}")
         if self.use_gemini:
-            logger.info(f"LLM Provider | Gemini | model={GEMINI_MODEL}")
-        elif self.use_anthropic:
-            logger.info(f"LLM Provider | Anthropic | model={ANTHROPIC_MODEL}")
-        elif self.use_groq:
-            logger.info(f"LLM Provider | Groq | model={GROQ_MODEL}")
-        else:
-            logger.info(f"LLM Provider | Ollama | model={self.model}")
+            logger.info(f"LLM fallback | Gemini | model={GEMINI_MODEL}")
+        if self.use_groq:
+            logger.info(f"LLM fallback | Groq | model={GROQ_MODEL}")
+        logger.info(f"LLM final fallback | Ollama | model={self.model}")
 
     def _generate_groq(self, prompt: str) -> str:
         attempt = 0
