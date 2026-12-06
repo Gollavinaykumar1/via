@@ -89,8 +89,8 @@ class FeedbackRequest(BaseModel):
 
 class DeployRequest(BaseModel):
     task: str = Field(..., min_length=5, max_length=2000)
-    push_to_github: bool = Field(default=True)
-    deploy_to_render: bool = Field(default=True)
+    push_to_github: bool = Field(default=False)
+    deploy_to_render: bool = Field(default=False)
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=5000)
@@ -532,7 +532,24 @@ def _extract_frontend_path(dept_output: dict):
     return path
 
 @app.websocket("/ws/{job_id}")
-async def websocket_endpoint(websocket: WebSocket, job_id: str):
+async def websocket_endpoint(websocket: WebSocket, job_id: str, token: str = ""):
+    # Browser WebSocket handshakes cannot reliably attach Authorization headers.
+    # Require a VIA JWT query parameter; never expose job events anonymously.
+    from jose import JWTError, jwt
+    from backend.core.config import JWT_SECRET_KEY, JWT_ALGORITHM
+
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        email = payload.get("sub")
+        if not email:
+            raise JWTError("Missing subject")
+        user = await get_user_by_email(email)
+        if not user or not user.get("is_active") or not user.get("is_verified"):
+            raise JWTError("Inactive or unverified user")
+    except JWTError:
+        await websocket.close(code=1008, reason="Authentication required")
+        return
+
     await ws_manager.connect(job_id, websocket)
     try:
         while True:
