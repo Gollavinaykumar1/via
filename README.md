@@ -1,200 +1,128 @@
-<<<<<<< HEAD
-# 🚀 VIA — Virtual Intelligence Agents
+# VIA — Virtual Intelligence Agents
 
-> **Autonomous AI Digital Enterprise Platform** — A fully autonomous AI-powered MNC that builds, deploys, and manages software through coordinated multi-agent execution.
+VIA is an AI-powered digital-team platform. A user submits a task; the CEO agent selects specialist departments; agents produce coordinated outputs; and the platform can prepare generated applications for explicitly authorized publishing and deployment.
 
-[![Phase](https://img.shields.io/badge/Phase-6-00d4ff?style=for-the-badge)](/)
-[![Agents](https://img.shields.io/badge/AI_Agents-10-7c3aed?style=for-the-badge)](/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-00ff9d?style=for-the-badge)](https://fastapi.tiangolo.com)
-[![License](https://img.shields.io/badge/License-MIT-ff006e?style=for-the-badge)](/)
+> **Status:** Phase 6 foundation. Capabilities are under active development. A healthy API or successful CI run does not by itself prove every generated application is production-ready.
 
----
+## Current capabilities
 
-## ✨ What is VIA?
+- FastAPI service with authentication and protected task endpoints
+- CEO strategy and specialist-agent orchestration
+- Agent context exchange, execution tracing, and persistent memory
+- Backend and frontend project-generation components
+- Generated-project syntax/build checks
+- GitHub publishing and Render deployment adapters
+- PostgreSQL persistence, Redis, and Celery worker integration
+- WebSocket events, meeting APIs, templates, and project file browser
 
-VIA is an **AI-powered autonomous digital enterprise** that operates like a high-performance MNC software company. Give it a task — it delegates to specialized AI departments, builds the code, pushes to GitHub, deploys to production, and delivers live URLs.
+## Architecture
 
-### 🎯 Three Modes
-
-| Mode | Trigger | What Happens |
-|------|---------|-------------|
-| 💬 **Chat** | Ask any question | Conversational AI assistant |
-| 🏗️ **Build** | "Build me a..." | Full app generation → GitHub → Deploy |
-| 🔍 **Analyze** | "Analyze my..." | Multi-department strategic reports |
-
----
-
-## 🏢 AI Department Structure
-
+```text
+User
+  |
+  v
+FastAPI API + Authentication
+  |
+  v
+CEO Strategy / Task Routing
+  |
+  v
+Specialist Agents <--> Inter-Agent Context Bus
+  |
+  v
+Generated Project + Verification
+  |
+  +--> User-authorized GitHub publishing
+  |
+  +--> User-authorized deployment adapter
+  |
+  v
+Execution Report / Job History
 ```
-                    ┌─────────┐
-                    │  🏛️ CEO  │
-                    └────┬────┘
-         ┌───────────────┼───────────────┐
-    ┌────┴────┐    ┌────┴────┐    ┌────┴────┐
-    │  TECH   │    │BUSINESS │    │ SPECIAL │
-    └────┬────┘    └────┬────┘    └────┬────┘
-    ┌────┼────┐    ┌────┼────┐        │
-    │    │    │    │    │    │        │
-  ⚙️BE 🎨FE 🔒SEC 👥HR 💰FIN 📣MKT  📊PRES
-  🚀DO 🧠AI 📐ARC
+
+## Repository layout
+
+```text
+backend/
+  agents/       Specialist agents and CEO
+  auth/         Authentication and authorization
+  core/         LLM, orchestration, generation, verification, integrations
+  database/     Persistence layer
+  middleware/   Request middleware
+  routers/      Feature routers
+  tasks/        Celery tasks
+tests/          Automated tests
+projects/       Local generated-project workspace (not committed)
 ```
 
-| Agent | Role |
-|-------|------|
-| 🏛️ CEO | Strategy, delegation, conflict resolution |
-| ⚙️ Backend | FastAPI APIs, database architecture |
-| 🎨 Frontend | React/Vite UI with Tailwind CSS |
-| 🔒 Security | Threat modeling, auth, encryption |
-| 🚀 DevOps | Docker, CI/CD, deployment |
-| 🧠 AI Research | LLM strategy, ML optimization |
-| 📐 Architecture | System design, data flow |
-| 👥 HR | Team structure, hiring plans |
-| 💰 Finance | Budget, ROI, pricing strategy |
-| 📣 Marketing | GTM, branding, SEO |
+## Local development
 
----
+Requirements: Python 3.11+, Docker Engine with Compose, and (optionally) Node.js for generated frontend builds.
 
-## 🚀 Quick Start
+1. Create local configuration:
 
-### Option A: Docker (Recommended)
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Replace all placeholder values in `.env`. Generate a JWT secret with:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+3. Start the services:
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. Open the API at `http://localhost:8000` and Swagger at `http://localhost:8000/docs`.
+
+PostgreSQL, Redis, and pgAdmin are bound to loopback by default. For remote administration, use an SSH tunnel rather than exposing database or administration ports publicly.
+
+To run the API outside Docker, install the root dependency file and start the service:
 
 ```bash
-cp .env.example .env
-# Edit .env with your credentials
-docker-compose up --build
-```
-
-Services:
-- **Frontend**: http://51.21.194.179:8000/ (served by FastAPI)
-- **pgAdmin**: http://51.21.194.179:5050/
-- **Swagger**: http://51.21.194.179:8000/docs
-
-### Option B: Local Development
-
-```bash
-# 1. Start PostgreSQL and Redis
-# 2. Install Python deps
 pip install -r requirements.txt
-
-# 3. Start Ollama (or set USE_GROQ=true in .env)
-ollama serve && ollama pull llama3
-
-# 4. Start API
 uvicorn backend.main:app --reload
-
-# 5. Start Celery worker (separate terminal)
-celery -A backend.tasks.celery_app worker --loglevel=info
-
-# 6. Open http://localhost:8000 in browser
 ```
 
----
+## LLM provider
 
-## 📡 API Endpoints
+VIA uses NVIDIA NIM as its preferred primary model provider when `NVIDIA_NIM_API_KEY` is configured. The provider uses NVIDIA's OpenAI-compatible `POST /v1/chat/completions` endpoint and defaults to `nvidia/nemotron-3.5-lightning-30b-a3b`. If the NIM request fails, VIA tries enabled fallback providers in this order: Anthropic, Gemini, Groq, then local Ollama.
 
-### Public
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/auth/register` | Register new user |
-| POST | `/auth/login` | Get JWT token |
-| GET | `/health` | Health check |
-| GET | `/docs` | Swagger UI |
+Configure `USE_NVIDIA_NIM=true`, `NVIDIA_NIM_API_KEY`, and optionally `NVIDIA_NIM_MODEL`, `NVIDIA_NIM_URL`, `NVIDIA_NIM_TEMPERATURE`, and `NVIDIA_NIM_MAX_TOKENS`. Leave the key empty to keep NIM inactive and use the configured fallback chain. Claude and Gemini are optional; they are not required when NIM is configured.
 
-### Protected (JWT Required)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/chat/` | Unified chat/build/analyze |
-| POST | `/start-company/` | Run agent pipeline |
-| POST | `/deploy/` | Build + GitHub + Render |
-| POST | `/feedback/` | Revision feedback loop |
-| GET | `/company-history/` | Execution history |
-| GET | `/system-health/` | System metrics |
-| GET | `/org-chart/` | Organization hierarchy |
-| GET | `/agent-memory/` | Agent memory store |
+See the [NVIDIA NIM API reference](https://docs.nvidia.com/nim/large-language-models/latest/api-reference.html) and the [Nemotron 3.5 Lightning model endpoint](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b).
+## Environment and secrets
 
-### WebSocket
-| Endpoint | Description |
-|----------|-------------|
-| WS `/ws/{job_id}` | Real-time pipeline streaming |
+- Never commit `.env`, API tokens, database credentials, JWT secrets, or private keys.
+- Set unique strong `POSTGRES_PASSWORD`, `PGADMIN_PASSWORD`, and `JWT_SECRET_KEY` values.
+- Configure `CORS_ALLOWED_ORIGINS` with exact trusted browser origins in production.
+- Set LLM provider keys only in the deployment platform's secret manager.
+- GitHub publishing and deployment are external side effects and must be explicitly requested and authorized.
 
----
+## Tests and CI
 
-## 🛡️ Security Features
-
-- JWT authentication with configurable expiration
-- bcrypt password hashing
-- Rate limiting (configurable per minute)
-- CORS middleware
-- Input validation via Pydantic
-- Path traversal protection in file browser
-- SQL injection prevention (parameterized queries)
-
----
-
-## 🧪 Running Tests
+Run:
 
 ```bash
+pip install -r requirements.txt
 pip install pytest pytest-asyncio
-pytest tests/ -v
+pytest tests/ -v --tb=short
 ```
 
----
+GitHub Actions runs the test suite, backend lint, and Docker build on pull requests targeting `main`. Passing these checks is necessary but not sufficient for end-to-end acceptance; generated apps must also be exercised in an isolated test environment and checked through their live health endpoints.
 
-## 📁 Project Structure
+## Deployment
 
-```
-via/
-├── backend/
-│   ├── main.py              # FastAPI app + all endpoints
-│   ├── agents/              # 10 AI department agents
-│   ├── core/                # LLM, config, engines, deployers
-│   ├── database/            # PostgreSQL + asyncpg
-│   ├── auth/                # JWT authentication
-│   ├── middleware/           # Rate limiting
-│   ├── routers/             # Meeting, template, file browser APIs
-│   └── tasks/               # Celery async job queue
-├── tests/                   # Test suite
-├── projects/                # Generated project outputs
-├── index.html               # Frontend dashboard
-├── via-chat.css             # Stylesheet
-├── docker-compose.yml       # Full stack orchestration
-├── Dockerfile               # API container
-└── requirements.txt         # Python dependencies
-```
+- `Dockerfile` and `docker-compose.yml`: containerized self-hosted deployment.
+- `render.yaml`: optional Render blueprint for the API, worker, database, and Redis.
+- `docs/DEPLOYMENT.md`: deployment notes.
 
----
+Do not apply infrastructure changes to a live environment without reviewing the proposed diff, secrets, data migrations, and rollback plan first.
 
-## 🔧 Environment Variables
+## Product roadmap
 
-See `.env.example` for all required variables. Key ones:
-
-| Variable | Description |
-|----------|-------------|
-| `MODEL_NAME` | Ollama model (default: llama3.2:latest) |
-| `USE_GROQ` | Set `true` to use Groq cloud LLM |
-| `GROQ_API_KEY` | Groq API key (if using Groq) |
-| `POSTGRES_*` | PostgreSQL connection settings |
-| `JWT_SECRET_KEY` | JWT signing secret |
-| `GITHUB_TOKEN` | GitHub PAT for auto-push |
-| `RENDER_API_KEY` | Render API key for auto-deploy |
-
----
-
-## 📊 Phase History
-
-| Phase | Features |
-|-------|----------|
-| 1 | PostgreSQL, JWT auth, rate limiting, Docker |
-| 2 | WebSocket streaming, inter-agent bus, Celery |
-| 3 | Business agents (HR/Finance/Marketing), meetings |
-| 4 | Presentation generation, templates |
-| 5 | Chat mode, intent detection, fullstack builder |
-| **6** | **Premium UI, testing, docs, CI/CD, hardening** |
-
----
-
-*Built with ❤️ by VIA — Autonomous AI Digital Team*
-=======
-# via
->>>>>>> 2600c44eb1ab270bb4abe61696ef73b485a8dc0f
+The long-term roadmap includes stronger automated repair, database provisioning, additional language support, collaboration, mobile generation, voice interaction, and custom model workflows. These items should be considered complete only after automated acceptance tests demonstrate the complete user journey.

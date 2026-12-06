@@ -1,15 +1,10 @@
 # ============================================================
-# VIA — Docker Compose (Development & Production)
-# ============================================================
-# Usage:
-#   docker compose up -d          # Start all services
-#   docker compose up -d --build  # Rebuild and start
-#   docker compose logs -f api    # Follow API logs
-#   docker compose down -v        # Stop and remove volumes
+# VIA — Docker Compose
+# Secure local/host deployment defaults. Set strong secrets in .env.
+# Usage: docker compose up -d --build
 # ============================================================
 
 services:
-  # ---- PostgreSQL Database ----
   postgres:
     image: postgres:15-alpine
     container_name: via_postgres
@@ -17,24 +12,24 @@ services:
     environment:
       POSTGRES_DB: ai_digital_team
       POSTGRES_USER: ai_admin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-StrongPassword123!}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Bind to loopback; use an SSH tunnel for remote administration.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ai_admin -d ai_digital_team"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # ---- Redis (Broker + Cache) ----
   redis:
     image: redis:7-alpine
     container_name: via_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -43,7 +38,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # ---- FastAPI Application ----
   api:
     build:
       context: .
@@ -79,7 +73,6 @@ services:
       start_period: 15s
       retries: 3
 
-  # ---- Celery Worker ----
   worker:
     build:
       context: .
@@ -96,6 +89,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_URL: redis://redis:6379/1
+      APP_ENV: production
     volumes:
       - ./logs:/app/logs
       - ./projects:/app/projects
@@ -106,16 +100,15 @@ services:
       redis:
         condition: service_healthy
 
-  # ---- pgAdmin (Database GUI) ----
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: via_pgadmin
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@via-platform.com
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin123}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD in .env}
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
     depends_on:

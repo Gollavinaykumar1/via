@@ -108,6 +108,7 @@ def _dept_meta(C):
         "hr":           ("👥 Human Resources",         C["PINK"]),
         "finance":      ("💰 Finance & ROI",           C["GREEN"]),
         "marketing":    ("📣 Marketing & GTM",         C["PURPLE"]),
+        "presentation": ("📊 Reporting & Presentation", C["CYAN"]),
     }
 
 
@@ -131,8 +132,8 @@ def generate_pptx(task: str, job_id: str, ceo_strategy: dict, departments: dict)
     _section_slide(prs, "🎯 CEO Strategy", [
         f"Short-Term (0-3 months): {strat.get('short_term_strategy','N/A')[:200]}",
         f"Long-Term Vision (6-24 months): {strat.get('long_term_vision','N/A')[:200]}",
-        "Execution: 9 autonomous AI agents assigned to all departments",
-        "Pipeline: GitHub auto-push → Render auto-deploy",
+        "Execution: task-specific AI departments selected by the CEO",
+        "External publishing and deployment require explicit user authorization",
     ], C["MAGENTA"], C)
 
     # Department slides
@@ -144,7 +145,7 @@ def generate_pptx(task: str, job_id: str, ceo_strategy: dict, departments: dict)
             continue
         title, color = meta
         output = data.get("output", {})
-        bullets = [f"Confidence: {round(data.get('confidence',0)*100)}%  ·  Time: {data.get('execution_time_seconds',0)}s"]
+        bullets = [f"Output completeness proxy (not correctness): {round(data.get('confidence',0)*100)}%  ·  Time: {data.get('execution_time_seconds',0)}s"]
         for k, v in output.items():
             if k in ("department", "department_path"):
                 continue
@@ -170,7 +171,7 @@ def generate_pptx(task: str, job_id: str, ceo_strategy: dict, departments: dict)
         f"Review outputs from {n} departments",
         "Merge into unified technical specification",
         "Approve budget & headcount (see Finance slide)",
-        "Set up Render account + link GitHub repository",
+        "Select a deployment provider; Render is the current generated-app adapter",
         "Schedule engineering kickoff meeting",
         "Launch marketing campaign (see Marketing slide)",
     ], C["CYAN"], C)

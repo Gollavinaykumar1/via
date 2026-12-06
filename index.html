@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VIA — Autonomous AI Digital Team</title>
-<meta name="description" content="VIA: AI-powered autonomous digital team platform. Chat, build, and deploy apps with 9 AI agents.">
+<meta name="description" content="VIA: AI-powered autonomous digital team platform with 10 specialized AI departments for coordinated work.">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/via-chat.css?v=10">
 <style>
@@ -807,7 +807,7 @@ async function loadMemory() {
         <div class="mem-agent">${m.agent}</div>
         <div class="mem-task">${(m.task||'').substring(0,80)}</div>
         <div style="font-size:12px;color:var(--tx3);margin-top:3px">${(m.output_summary||'').substring(0,120)}</div>
-        <div class="mem-conf">Confidence: ${(m.confidence||0).toFixed(2)} • ${m.timestamp||''}</div>
+        <div class="mem-conf">Output completeness proxy (not correctness): ${(m.confidence||0).toFixed(2)} • ${m.timestamp||''}</div>
       </div>`).join('');
   } catch (e) { document.getElementById('memBody').innerHTML = '<div class="empty">Failed to load</div>'; }
 }

@@ -17,6 +17,20 @@ def detect_intent(message: str) -> str:
     if len(msg) < 8:
         return "chat"
 
+    # ── Strong ANALYZE signals ────────────────────────────────────────────
+    strong_analyze = [
+        "analyze my", "analyze the", "analyze this",
+        "give me a business plan", "create a business plan",
+        "security audit", "security review", "security analysis",
+        "give me a plan", "create a plan", "make a plan",
+        "what tech stack", "recommend a tech stack",
+        "create a hiring plan", "hiring plan for",
+        "evaluate my", "assess my", "review my",
+    ]
+    if any(phrase in msg for phrase in strong_analyze):
+        logger.info(f"Intent: ANALYZE (strong signal) | {msg[:60]}")
+        return "analyze"
+
     # ── Strong BUILD signals ──────────────────────────────────────────────
     strong_build = [
         "build me", "create me", "make me", "develop a", "develop me",
@@ -31,20 +45,6 @@ def detect_intent(message: str) -> str:
     if any(phrase in msg for phrase in strong_build):
         logger.info(f"Intent: BUILD (strong signal) | {msg[:60]}")
         return "build"
-
-    # ── Strong ANALYZE signals ────────────────────────────────────────────
-    strong_analyze = [
-        "analyze my", "analyze the", "analyze this",
-        "give me a business plan", "create a business plan",
-        "security audit", "security review", "security analysis",
-        "give me a plan", "create a plan", "make a plan",
-        "what tech stack", "recommend a tech stack",
-        "create a hiring plan", "hiring plan for",
-        "evaluate my", "assess my", "review my",
-    ]
-    if any(phrase in msg for phrase in strong_analyze):
-        logger.info(f"Intent: ANALYZE (strong signal) | {msg[:60]}")
-        return "analyze"
 
     # ── Keyword scoring ───────────────────────────────────────────────────
     build_keywords = [
