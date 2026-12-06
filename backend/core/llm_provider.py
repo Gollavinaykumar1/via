@@ -221,6 +221,7 @@ class LLMProvider:
                 if attempt < self.max_retries:
                     time.sleep(min(self.retry_delay * (2 ** attempt), 10))
         return ""
+
     def _generate_sync(self, prompt: str) -> str:
         # NVIDIA NIM is primary; configured legacy providers are ordered fallbacks.
         if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
