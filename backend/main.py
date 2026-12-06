@@ -543,7 +543,12 @@ async def websocket_endpoint(websocket: WebSocket, job_id: str):
     try:
         auth_message = await asyncio.wait_for(websocket.receive_text(), timeout=5)
         auth_data = json.loads(auth_message)
-        if auth_data.get("type") != "auth" or not auth_data.get("token"):
+        if (
+            not isinstance(auth_data, dict)
+            or auth_data.get("type") != "auth"
+            or not isinstance(auth_data.get("token"), str)
+            or not auth_data["token"]
+        ):
             raise JWTError("Missing authentication frame")
         payload = jwt.decode(
             auth_data["token"], JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM]
@@ -554,6 +559,8 @@ async def websocket_endpoint(websocket: WebSocket, job_id: str):
         user = await get_user_by_email(email)
         if not user or not user.get("is_active") or not user.get("is_verified"):
             raise JWTError("Inactive or unverified user")
+    except WebSocketDisconnect:
+        return
     except (JWTError, ValueError, TypeError, asyncio.TimeoutError):
         await websocket.close(code=1008, reason="Authentication required")
         return
