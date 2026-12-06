@@ -88,6 +88,13 @@ pip install -r requirements.txt
 uvicorn backend.main:app --reload
 ```
 
+## LLM provider
+
+VIA uses NVIDIA NIM as its preferred primary model provider when `NVIDIA_NIM_API_KEY` is configured. The provider uses NVIDIA's OpenAI-compatible `POST /v1/chat/completions` endpoint and defaults to `meta/llama-3.3-70b-instruct`. If the NIM request fails, VIA tries enabled fallback providers in this order: Anthropic, Gemini, Groq, then local Ollama.
+
+Configure `USE_NVIDIA_NIM=true`, `NVIDIA_NIM_API_KEY`, and optionally `NVIDIA_NIM_MODEL` / `NVIDIA_NIM_URL`. Leave the key empty to keep NIM inactive and use the configured fallback chain. Claude and Gemini are optional; they are not required when NIM is configured.
+
+See the [NVIDIA NIM API reference](https://docs.api.nvidia.com/nim/reference/llm-apis) and [Llama 3.3 model endpoint](https://docs.api.nvidia.com/nim/reference/meta-llama-3_3-70b-instruct-infer).
 ## Environment and secrets
 
 - Never commit `.env`, API tokens, database credentials, JWT secrets, or private keys.
