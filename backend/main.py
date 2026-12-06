@@ -11,7 +11,7 @@
 #            skipped entirely, breaking the infinite fix loop on every restart.
 #   FIX 4 — Non-VIA repos (my-portfolio, .github, etc.) are explicitly skipped.
 
-import json, time, uuid, os, asyncio, base64, random, string
+import json, time, uuid, os, asyncio, base64, random, string, secrets
 import requests as _requests
 from datetime import datetime, timedelta
 from fastapi import FastAPI, HTTPException, Depends, WebSocket, WebSocketDisconnect
@@ -584,7 +584,7 @@ async def register(user: UserCreate):
     result = await register_user(email, user.password)
 
     # Generate 6-digit verification code, valid for 15 minutes
-    code = ''.join(random.choices(string.digits, k=6))
+    code = f'{secrets.randbelow(1_000_000):06d}'
     expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
     await save_auth_code(email, code, 'verify', expires_at)
 
