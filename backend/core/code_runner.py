@@ -236,10 +236,10 @@ def check_live_url(url: str, retries: int = 3, wait: int = 15) -> dict:
     for attempt in range(retries):
         try:
             r = req.get(url, timeout=10)
-            if r.status_code < 500:
+            if 200 <= r.status_code < 300:
                 logger.info(f"Live URL check OK | {url} | status={r.status_code}")
                 return {"reachable": True, "status_code": r.status_code, "url": url}
-            last_error = f"HTTP {r.status_code}"
+            last_error = f"HTTP {r.status_code} (expected 2xx)"
         except Exception as e:
             last_error = str(e)[:100]
         if attempt < retries - 1:
