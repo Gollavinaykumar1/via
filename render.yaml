@@ -12,9 +12,11 @@ services:
   - type: worker
     name: via-worker
     env: python
-    buildCommand: "pip install -r backend/requirements.txt"
+    buildCommand: "pip install -r requirements.txt"
     startCommand: "celery -A backend.tasks.celery_app worker --loglevel=info --concurrency=2"
     envVars:
+      - key: APP_ENV
+        value: production
       - key: POSTGRES_URL
         fromDatabase:
           name: via-db
@@ -44,9 +46,11 @@ services:
   - type: web
     name: via-api
     env: python
-    buildCommand: "pip install -r backend/requirements.txt"
+    buildCommand: "pip install -r requirements.txt"
     startCommand: "uvicorn backend.main:app --host 0.0.0.0 --port $PORT"
     envVars:
+      - key: APP_ENV
+        value: production
       - key: POSTGRES_URL
         fromDatabase:
           name: via-db
