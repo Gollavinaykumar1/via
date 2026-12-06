@@ -4,6 +4,12 @@
 import asyncio, requests, time, os
 from .config import MODEL_NAME, OLLAMA_URL, REQUEST_TIMEOUT, LLM_MAX_RETRIES, LLM_RETRY_DELAY
 from .logger import logger
+# NVIDIA NIM is the preferred primary provider. Existing providers remain fallbacks.
+USE_NVIDIA_NIM = os.getenv("USE_NVIDIA_NIM", "true").strip().lower() == "true"
+NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_NIM_API_KEY", "").strip()
+NVIDIA_NIM_MODEL = os.getenv("NVIDIA_NIM_MODEL", "meta/llama-3.3-70b-instruct").strip()
+NVIDIA_NIM_URL = os.getenv("NVIDIA_NIM_URL", "https://integrate.api.nvidia.com/v1/chat/completions").strip()
+NVIDIA_NIM_TIMEOUT = int(os.getenv("NVIDIA_NIM_TIMEOUT", "120"))
 
 USE_GROQ      = os.getenv("USE_GROQ", "false").lower() == "true"
 GROQ_API_KEY  = os.getenv("GROQ_API_KEY", "")
@@ -179,19 +185,61 @@ class LLMProvider:
                         time.sleep(5)
         return ""
 
+    def _request_nvidia_nim(self, messages: list) -> str:
+        if not (USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY):
+            return ""
+        for attempt in range(self.max_retries + 1):
+            try:
+                started = time.time()
+                response = requests.post(
+                    NVIDIA_NIM_URL,
+                    headers={
+                        "Authorization": f"Bearer {NVIDIA_NIM_API_KEY}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json={
+                        "model": NVIDIA_NIM_MODEL,
+                        "messages": messages,
+                        "temperature": GROQ_TEMP,
+                        "max_tokens": GROQ_MAX_TOK,
+                        "stream": False,
+                    },
+                    timeout=NVIDIA_NIM_TIMEOUT,
+                )
+                response.raise_for_status()
+                result = response.json()["choices"][0]["message"]["content"]
+                if not isinstance(result, str) or not result.strip():
+                    raise ValueError("NVIDIA NIM returned an empty completion")
+                logger.info(
+                    f"LLM ok | NVIDIA NIM | model={NVIDIA_NIM_MODEL} | "
+                    f"attempt={attempt + 1} | {round(time.time() - started, 2)}s"
+                )
+                return result
+            except Exception as exc:
+                logger.warning("NVIDIA NIM error attempt %s: %s", attempt + 1, exc)
+                if attempt < self.max_retries:
+                    time.sleep(min(self.retry_delay * (2 ** attempt), 10))
+        return ""
     def _generate_sync(self, prompt: str) -> str:
-        # Try Anthropic (Claude) first for best quality
+        # NVIDIA NIM is primary; configured legacy providers are ordered fallbacks.
+        if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+            result = self._request_nvidia_nim([{"role": "user", "content": prompt}])
+            if result:
+                return result
+            logger.warning("NVIDIA NIM unavailable — trying configured fallback providers")
         if self.use_anthropic:
             result = self._generate_anthropic(prompt)
             if result:
                 return result
-            logger.warning("Anthropic failed — falling back to Groq")
         if self.use_gemini:
             result = self._generate_gemini(prompt)
             if result:
                 return result
         if self.use_groq:
-            return self._generate_groq(prompt)
+            result = self._generate_groq(prompt)
+            if result:
+                return result
         return self._generate_ollama(prompt)
 
     def generate(self, prompt: str) -> str:
@@ -336,18 +384,24 @@ class LLMProvider:
         return ""
 
     def _chat_sync(self, messages: list) -> str:
-        # Try Anthropic (Claude) first for best quality
+        # Keep chat and completion calls on the same primary/fallback policy.
+        if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+            result = self._request_nvidia_nim(messages)
+            if result:
+                return result
+            logger.warning("NVIDIA NIM chat unavailable — trying configured fallback providers")
         if self.use_anthropic:
             result = self._chat_anthropic(messages)
             if result:
                 return result
-            logger.warning("Anthropic chat failed — falling back to Groq")
         if self.use_gemini:
             result = self._chat_gemini(messages)
             if result:
                 return result
         if self.use_groq:
-            return self._chat_groq(messages)
+            result = self._chat_groq(messages)
+            if result:
+                return result
         return self._chat_ollama(messages)
 
     async def achat(self, messages: list) -> str:
