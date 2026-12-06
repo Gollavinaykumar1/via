@@ -7,9 +7,11 @@ from .logger import logger
 # NVIDIA NIM is the preferred primary provider. Existing providers remain fallbacks.
 USE_NVIDIA_NIM = os.getenv("USE_NVIDIA_NIM", "true").strip().lower() == "true"
 NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_NIM_API_KEY", "").strip()
-NVIDIA_NIM_MODEL = os.getenv("NVIDIA_NIM_MODEL", "meta/llama-3.3-70b-instruct").strip()
+NVIDIA_NIM_MODEL = os.getenv("NVIDIA_NIM_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b").strip()
 NVIDIA_NIM_URL = os.getenv("NVIDIA_NIM_URL", "https://integrate.api.nvidia.com/v1/chat/completions").strip()
 NVIDIA_NIM_TIMEOUT = int(os.getenv("NVIDIA_NIM_TIMEOUT", "120"))
+NVIDIA_NIM_TEMPERATURE = float(os.getenv("NVIDIA_NIM_TEMPERATURE", "1.0"))
+NVIDIA_NIM_MAX_TOKENS = int(os.getenv("NVIDIA_NIM_MAX_TOKENS", "4096"))
 
 USE_GROQ      = os.getenv("USE_GROQ", "false").lower() == "true"
 GROQ_API_KEY  = os.getenv("GROQ_API_KEY", "")
