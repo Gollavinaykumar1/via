@@ -532,25 +532,38 @@ def _extract_frontend_path(dept_output: dict):
     return path
 
 @app.websocket("/ws/{job_id}")
-async def websocket_endpoint(websocket: WebSocket, job_id: str, token: str = ""):
-    # Browser WebSocket handshakes cannot reliably attach Authorization headers.
-    # Require a VIA JWT query parameter; never expose job events anonymously.
+async def websocket_endpoint(websocket: WebSocket, job_id: str):
+    # Authenticate with the first WebSocket frame so bearer tokens do not
+    # appear in URLs, reverse-proxy access logs, or browser history.
+    import json
     from jose import JWTError, jwt
     from backend.core.config import JWT_SECRET_KEY, JWT_ALGORITHM
 
+    await websocket.accept()
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        auth_message = await asyncio.wait_for(websocket.receive_text(), timeout=5)
+        auth_data = json.loads(auth_message)
+        if auth_data.get("type") != "auth" or not auth_data.get("token"):
+            raise JWTError("Missing authentication frame")
+        payload = jwt.decode(
+            auth_data["token"], JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM]
+        )
         email = payload.get("sub")
         if not email:
             raise JWTError("Missing subject")
         user = await get_user_by_email(email)
         if not user or not user.get("is_active") or not user.get("is_verified"):
             raise JWTError("Inactive or unverified user")
-    except JWTError:
+    except (JWTError, ValueError, TypeError, asyncio.TimeoutError):
         await websocket.close(code=1008, reason="Authentication required")
         return
 
-    await ws_manager.connect(job_id, websocket)
+    # Do not register a connection or stream job events until authentication passes.
+    if hasattr(ws_manager, "connect"):
+        if websocket not in ws_manager._connections.get(job_id, []):
+            if job_id not in ws_manager._connections:
+                ws_manager._connections[job_id] = []
+            ws_manager._connections[job_id].append(websocket)
     try:
         while True:
             await websocket.receive_text()
