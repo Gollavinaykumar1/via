@@ -558,12 +558,8 @@ async def websocket_endpoint(websocket: WebSocket, job_id: str):
         await websocket.close(code=1008, reason="Authentication required")
         return
 
-    # Do not register a connection or stream job events until authentication passes.
-    if hasattr(ws_manager, "connect"):
-        if websocket not in ws_manager._connections.get(job_id, []):
-            if job_id not in ws_manager._connections:
-                ws_manager._connections[job_id] = []
-            ws_manager._connections[job_id].append(websocket)
+    # Register only after authentication; the handshake was already accepted.
+    await ws_manager.connect(job_id, websocket, accepted=True)
     try:
         while True:
             await websocket.receive_text()
