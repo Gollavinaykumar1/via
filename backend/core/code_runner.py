@@ -1,9 +1,7 @@
 # backend/core/code_runner.py — Phase 4
 
 import os
-import sys
 import time
-import subprocess
 import py_compile
 import logging
 
@@ -67,76 +65,61 @@ def check_all_syntax(department_path: str) -> dict:
 
 def install_requirements(department_path: str) -> dict:
     """
-    Skips local pip install completely.
-    Reason: Windows venv causes Fatal Python error: init_import_site
-    when subprocess pip runs inside uvicorn's async loop.
-    Render installs requirements.txt automatically on deploy — no local install needed.
+    Detects whether a requirements file exists. Dependencies are NOT installed
+    by this API process; deployment infrastructure installs them during build.
     """
     req_path = os.path.join(department_path, "requirements.txt")
 
     if not os.path.exists(req_path):
         return {
-            "found":     False,
+            "found": False,
             "installed": False,
-            "output":    "No requirements.txt found",
-            "error":     None
+            "deferred": False,
+            "output": "No requirements.txt found",
+            "error": None
         }
 
-    logger.info(f"Requirements found | {req_path} | Render will install on deploy")
+    logger.info(f"Requirements found | {req_path} | installation deferred to deployment")
     return {
-        "found":     True,
-        "installed": True,
-        "output":    "requirements.txt found — Render will install on deploy.",
-        "error":     None
+        "found": True,
+        "installed": False,
+        "deferred": True,
+        "output": "requirements.txt found — installation is deferred to the deployment build.",
+        "error": None
     }
-
 
 # ── 3. IMPORT TESTER ─────────────────────────────────────────────────────────
 
 def test_imports(department_path: str) -> dict:
-    results = []
-    passed  = 0
-    failed  = 0
-    testable = ["main.py", "models.py", "services.py", "auth.py", "security.py"]
+    """
+    Deliberately does not import or execute generated application code.
 
-    for fname in testable:
-        full_path = os.path.join(department_path, fname)
-        if not os.path.exists(full_path):
-            continue
-        # Use forward slashes for subprocess compatibility on Windows
-        safe_path = full_path.replace("\\", "/")
-        try:
-            result = subprocess.run(
-                [sys.executable, "-c",
-                 f"import importlib.util; "
-                 f"spec=importlib.util.spec_from_file_location('mod',r'{full_path}'); "
-                 f"mod=importlib.util.module_from_spec(spec)"],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                cwd=department_path
-            )
-            if result.returncode == 0:
-                passed += 1
-                results.append({"file": fname, "importable": True, "error": None})
-            else:
-                failed += 1
-                results.append({"file": fname, "importable": False, "error": result.stderr[:200]})
-        except subprocess.TimeoutExpired:
-            failed += 1
-            results.append({"file": fname, "importable": False, "error": "Timed out"})
-        except Exception as e:
-            failed += 1
-            results.append({"file": fname, "importable": False, "error": str(e)})
+    Importing generated modules can run arbitrary top-level code. Until VIA has
+    a dedicated, isolated sandbox, this check reports import execution as
+    NOT RUN rather than claiming a module is importable.
+    """
+    testable = ["main.py", "models.py", "services.py", "auth.py", "security.py"]
+    present = [name for name in testable if os.path.isfile(os.path.join(department_path, name))]
+    results = [
+        {
+            "file": name,
+            "importable": None,
+            "status": "not_executed",
+            "error": "Not executed: generated code requires an isolated sandbox."
+        }
+        for name in present
+    ]
 
     return {
-        "tested":     passed + failed,
-        "passed":     passed,
-        "failed":     failed,
-        "all_passed": failed == 0,
-        "results":    results
+        "tested": len(present),
+        "passed": 0,
+        "failed": 0,
+        "skipped": len(present),
+        "all_passed": len(present) == 0,
+        "execution_performed": False,
+        "verification": "not_run_requires_sandbox",
+        "results": results
     }
-
 
 # ── 4. MASTER RUNNER ─────────────────────────────────────────────────────────
 
@@ -158,7 +141,8 @@ def run_phase4_checks(task: str, department: str, department_path: str) -> dict:
 
     overall_passed = (
         syntax_report["all_passed"] and
-        (not requirements_report["found"] or requirements_report["installed"])
+        (not requirements_report["found"] or requirements_report["installed"]) and
+        import_report["all_passed"]
     )
 
     logger.info(
@@ -176,6 +160,7 @@ def run_phase4_checks(task: str, department: str, department_path: str) -> dict:
         "syntax_check":         syntax_report,
         "requirements_install": requirements_report,
         "import_test":          import_report,
+        "verification_status":  "passed" if overall_passed else "partial",
         "summary":              _build_summary(syntax_report, requirements_report, import_report)
     }
 
@@ -192,17 +177,19 @@ def _build_summary(syntax: dict, requirements: dict, imports: dict) -> str:
 
     if not requirements["found"]:
         lines.append("[SKIP] No requirements.txt")
+    elif requirements.get("deferred", False):
+        lines.append("[DEFERRED] requirements.txt found; deployment must install dependencies")
     elif requirements["installed"]:
-        lines.append("[OK] Requirements ready for Render deploy")
+        lines.append("[OK] Requirements installed")
     else:
         lines.append(f"[FAIL] Requirements issue: {requirements['error']}")
 
     if imports["tested"] == 0:
-        lines.append("[SKIP] No files to import-test")
-    elif imports["all_passed"]:
+        lines.append("[SKIP] No importable application modules found")
+    elif imports.get("execution_performed", False) and imports["all_passed"]:
         lines.append(f"[OK] Imports: {imports['passed']} files OK")
     else:
-        lines.append(f"[WARN] Import issues in {imports['failed']} file(s)")
+        lines.append(f"[NOT RUN] Import execution skipped for {imports['skipped']} file(s); isolated sandbox required")
 
     return " | ".join(lines)
 
@@ -249,10 +236,10 @@ def check_live_url(url: str, retries: int = 3, wait: int = 15) -> dict:
     for attempt in range(retries):
         try:
             r = req.get(url, timeout=10)
-            if r.status_code < 500:
+            if 200 <= r.status_code < 300:
                 logger.info(f"Live URL check OK | {url} | status={r.status_code}")
                 return {"reachable": True, "status_code": r.status_code, "url": url}
-            last_error = f"HTTP {r.status_code}"
+            last_error = f"HTTP {r.status_code} (expected 2xx)"
         except Exception as e:
             last_error = str(e)[:100]
         if attempt < retries - 1:

@@ -20,8 +20,9 @@ class ConnectionManager:
         # {job_id: [WebSocket, ...]}
         self._connections: dict[str, list[WebSocket]] = {}
 
-    async def connect(self, job_id: str, websocket: WebSocket):
-        await websocket.accept()
+    async def connect(self, job_id: str, websocket: WebSocket, accepted: bool = False):
+        if not accepted:
+            await websocket.accept()
         if job_id not in self._connections:
             self._connections[job_id] = []
         self._connections[job_id].append(websocket)

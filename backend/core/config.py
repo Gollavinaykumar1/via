@@ -1,6 +1,7 @@
 # backend/core/config.py — Phase 6
 import os
 from dotenv import load_dotenv
+from .cors_policy import resolve_cors_origins
 load_dotenv()
 
 MODEL_NAME             = os.getenv("MODEL_NAME", "llama3:latest")
@@ -31,6 +32,7 @@ JWT_EXPIRE_MINUTES     = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 RATE_LIMIT_PER_MINUTE  = int(os.getenv("RATE_LIMIT_PER_MINUTE", "20"))
 
 APP_ENV                = os.getenv("APP_ENV", "development")
+CORS_ALLOWED_ORIGINS   = resolve_cors_origins(os.getenv("CORS_ALLOWED_ORIGINS", ""), APP_ENV)
 APP_VERSION            = os.getenv("APP_VERSION", "6.0.0")
 
 # SMTP Configuration

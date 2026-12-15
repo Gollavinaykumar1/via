@@ -70,7 +70,7 @@ async def frontend_agent(task: str, ceo_strategy: str = "", project_brief: dict 
 
     try:
         prompt      = _build_prompt(task, ceo_strategy, inter_context)
-        llm_output  = await llm.agenerate(prompt)
+        llm_output  = await llm.agenerate(prompt, task_type="frontend")
         files       = extract_code_blocks(llm_output) if llm_output else {}
         files       = _build_all_files(task, files, llm_output or "")
         save_result = save_project_files(task, "frontend", files)

@@ -424,9 +424,17 @@ async def update_user_password(email, hashed_password):
             await c.execute("UPDATE users SET hashed_password=$1 WHERE email=$2", hashed_password, email)
 
 
+def _auth_code_digest(code: str) -> str:
+    """Store only a keyed digest; never persist six-digit OTPs in plaintext."""
+    import hmac
+    from backend.core.config import JWT_SECRET_KEY
+    return hmac.new(JWT_SECRET_KEY.encode("utf-8"), code.encode("utf-8"), "sha256").hexdigest()
+
+
 async def save_auth_code(email, code, code_type, expires_at):
-    """Save a verification or reset code to the database."""
+    """Save a keyed digest of a verification or reset code to the database."""
     from datetime import datetime as _dt
+    code_digest = _auth_code_digest(code)
     # Normalize expires_at to datetime object for PG compatibility
     if isinstance(expires_at, str):
         try:
@@ -441,24 +449,25 @@ async def save_auth_code(email, code, code_type, expires_at):
         async with aiosqlite.connect(_sqlite_path) as db:
             await db.execute("DELETE FROM auth_codes WHERE email=? AND code_type=?", (email, code_type))
             await db.execute("INSERT INTO auth_codes (email, code, code_type, expires_at) VALUES (?,?,?,?)",
-                             (email, code, code_type, expires_at))  # SQLite takes string fine
+                             (email, code_digest, code_type, expires_at))  # SQLite takes string fine
             await db.commit()
     else:
         pool = await get_pool()
         async with pool.acquire() as c:
             await c.execute("DELETE FROM auth_codes WHERE email=$1 AND code_type=$2", email, code_type)
             await c.execute("INSERT INTO auth_codes (email, code, code_type, expires_at) VALUES ($1,$2,$3,$4)",
-                            email, code, code_type, expires_dt)  # PG needs datetime object
+                            email, code_digest, code_type, expires_dt)  # PG needs datetime object
 
 
 async def get_auth_code(email, code, code_type):
-    """Get a valid (non-expired) auth code for an email."""
+    """Get a valid (non-expired) OTP by comparing its keyed digest."""
+    code_digest = _auth_code_digest(code)
     if _using_sqlite:
         async with aiosqlite.connect(_sqlite_path) as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute(
                 "SELECT id, email, code, code_type, expires_at FROM auth_codes WHERE email=? AND code=? AND code_type=? AND expires_at > datetime('now')",
-                (email, code, code_type))
+                (email, code_digest, code_type))
             row = await cursor.fetchone()
         return dict(row) if row else None
     else:
@@ -466,7 +475,7 @@ async def get_auth_code(email, code, code_type):
         async with pool.acquire() as c:
             row = await c.fetchrow(
                 "SELECT id, email, code, code_type, expires_at FROM auth_codes WHERE email=$1 AND code=$2 AND code_type=$3 AND expires_at > NOW()",
-                email, code, code_type)
+                email, code_digest, code_type)
         return dict(row) if row else None
 
 

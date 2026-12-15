@@ -3,7 +3,7 @@
 #
 # Enables departments to share context with each other BEFORE final output.
 # Example flow:
-#   - backend finishes → shares API design summary → security reads it
+#   - architecture finishes → shares system design → backend reads it
 #   - security finishes → shares threat model → devops reads it
 #   - architecture finishes → shares system design → backend refines
 #
@@ -21,11 +21,13 @@ class InterAgentBus:
     # Defines which agents read whose output
     # Format: {consumer: [producers it depends on]}
     DEPENDENCIES = {
-        "security":     ["backend"],
+        "security":     ["architecture", "backend"],
         "devops":       ["backend", "architecture"],
         "ai_research":  ["architecture", "backend"],
-        "architecture": ["backend"],
-        "backend":      []
+        "architecture": [],
+        "backend":      ["architecture"],
+        "frontend":    ["architecture", "backend"],
+        "presentation": ["architecture", "backend", "frontend", "security", "devops", "ai_research", "hr", "finance", "marketing"]
     }
 
     def __init__(self):

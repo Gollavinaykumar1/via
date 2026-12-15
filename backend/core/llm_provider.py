@@ -4,6 +4,15 @@
 import asyncio, requests, time, os
 from .config import MODEL_NAME, OLLAMA_URL, REQUEST_TIMEOUT, LLM_MAX_RETRIES, LLM_RETRY_DELAY
 from .logger import logger
+from .model_router import select_model
+# NVIDIA NIM is the preferred primary provider. Existing providers remain fallbacks.
+USE_NVIDIA_NIM = os.getenv("USE_NVIDIA_NIM", "true").strip().lower() == "true"
+NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_NIM_API_KEY", "").strip()
+NVIDIA_NIM_MODEL = os.getenv("NVIDIA_NIM_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b").strip()
+NVIDIA_NIM_URL = os.getenv("NVIDIA_NIM_URL", "https://integrate.api.nvidia.com/v1/chat/completions").strip()
+NVIDIA_NIM_TIMEOUT = int(os.getenv("NVIDIA_NIM_TIMEOUT", "120"))
+NVIDIA_NIM_TEMPERATURE = float(os.getenv("NVIDIA_NIM_TEMPERATURE", "1.0"))
+NVIDIA_NIM_MAX_TOKENS = int(os.getenv("NVIDIA_NIM_MAX_TOKENS", "4096"))
 
 USE_GROQ      = os.getenv("USE_GROQ", "false").lower() == "true"
 GROQ_API_KEY  = os.getenv("GROQ_API_KEY", "")
@@ -14,7 +23,7 @@ GROQ_URL      = "https://api.groq.com/openai/v1/chat/completions"
 
 USE_ANTHROPIC     = os.getenv("USE_ANTHROPIC", "false").strip().lower() == "true"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
-ANTHROPIC_MODEL   = os.getenv("ANTHROPIC_MODEL", "claude-3-5-sonnet-20240620").strip()
+ANTHROPIC_MODEL   = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5").strip()
 ANTHROPIC_URL     = "https://api.anthropic.com/v1/messages"
 
 USE_GEMINI        = os.getenv("USE_GEMINI", "false").strip().lower() == "true"
@@ -49,14 +58,17 @@ class LLMProvider:
         self.use_anthropic = USE_ANTHROPIC
         self.use_gemini  = USE_GEMINI
 
+        if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+            logger.info(f"LLM Provider | NVIDIA NIM primary | model={NVIDIA_NIM_MODEL}")
+        elif USE_NVIDIA_NIM:
+            logger.info("LLM Provider | NVIDIA NIM enabled but API key missing; configured fallback chain active")
+        if self.use_anthropic:
+            logger.info(f"LLM fallback | Anthropic | model={ANTHROPIC_MODEL}")
         if self.use_gemini:
-            logger.info(f"LLM Provider | Gemini | model={GEMINI_MODEL}")
-        elif self.use_anthropic:
-            logger.info(f"LLM Provider | Anthropic | model={ANTHROPIC_MODEL}")
-        elif self.use_groq:
-            logger.info(f"LLM Provider | Groq | model={GROQ_MODEL}")
-        else:
-            logger.info(f"LLM Provider | Ollama | model={self.model}")
+            logger.info(f"LLM fallback | Gemini | model={GEMINI_MODEL}")
+        if self.use_groq:
+            logger.info(f"LLM fallback | Groq | model={GROQ_MODEL}")
+        logger.info(f"LLM final fallback | Ollama | model={self.model}")
 
     def _generate_groq(self, prompt: str) -> str:
         attempt = 0
@@ -179,20 +191,65 @@ class LLMProvider:
                         time.sleep(5)
         return ""
 
-    def _generate_sync(self, prompt: str) -> str:
-        # Try Anthropic (Claude) first for best quality
-        if self.use_anthropic:
-            result = self._generate_anthropic(prompt)
-            if result:
+    def _request_nvidia_nim(self, messages: list) -> str:
+        if not (USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY):
+            return ""
+        for attempt in range(self.max_retries + 1):
+            try:
+                started = time.time()
+                response = requests.post(
+                    NVIDIA_NIM_URL,
+                    headers={
+                        "Authorization": f"Bearer {NVIDIA_NIM_API_KEY}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json={
+                        "model": NVIDIA_NIM_MODEL,
+                        "messages": messages,
+                        "temperature": GROQ_TEMP,
+                        "max_tokens": GROQ_MAX_TOK,
+                        "stream": False,
+                    },
+                    timeout=NVIDIA_NIM_TIMEOUT,
+                )
+                response.raise_for_status()
+                result = response.json()["choices"][0]["message"]["content"]
+                if not isinstance(result, str) or not result.strip():
+                    raise ValueError("NVIDIA NIM returned an empty completion")
+                logger.info(
+                    f"LLM ok | NVIDIA NIM | model={NVIDIA_NIM_MODEL} | "
+                    f"attempt={attempt + 1} | {round(time.time() - started, 2)}s"
+                )
                 return result
-            logger.warning("Anthropic failed — falling back to Groq")
-        if self.use_gemini:
-            result = self._generate_gemini(prompt)
+            except Exception as exc:
+                logger.warning("NVIDIA NIM error attempt %s: %s", attempt + 1, exc)
+                if attempt < self.max_retries:
+                    time.sleep(min(self.retry_delay * (2 ** attempt), 10))
+        return ""
+
+    def _generate_sync(self, prompt: str, task_type: str = "general") -> str:
+        route = select_model(prompt, task_type)
+        logger.info("Model route | task_type=%s | preferred=%s | model=%s | reason=%s", task_type, route.provider, route.model, route.reason)
+        providers = [route.provider] + [p for p in ("nvidia", "anthropic", "gemini", "groq", "ollama") if p != route.provider]
+        for provider in providers:
+            if provider == "nvidia" and USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+                result = self._request_nvidia_nim([{"role": "user", "content": prompt}])
+            elif provider == "anthropic" and self.use_anthropic and ANTHROPIC_API_KEY:
+                result = self._generate_anthropic(prompt)
+            elif provider == "gemini" and self.use_gemini and GEMINI_API_KEY:
+                result = self._generate_gemini(prompt)
+            elif provider == "groq" and self.use_groq and GROQ_API_KEY:
+                result = self._generate_groq(prompt)
+            elif provider == "ollama":
+                result = self._generate_ollama(prompt)
+            else:
+                continue
             if result:
+                logger.info("Model provider selected | provider=%s", provider)
                 return result
-        if self.use_groq:
-            return self._generate_groq(prompt)
-        return self._generate_ollama(prompt)
+            logger.warning("Model provider failed | provider=%s | trying next configured provider", provider)
+        return ""
 
     def generate(self, prompt: str) -> str:
         return self._generate_sync(prompt)
@@ -335,20 +392,29 @@ class LLMProvider:
                         time.sleep(5)
         return ""
 
-    def _chat_sync(self, messages: list) -> str:
-        # Try Anthropic (Claude) first for best quality
-        if self.use_anthropic:
-            result = self._chat_anthropic(messages)
+    def _chat_sync(self, messages: list, task_type: str = "general") -> str:
+        task_text = "\\n".join(str(m.get("content", "")) for m in messages if isinstance(m, dict))
+        route = select_model(task_text, task_type)
+        logger.info("Model route | task_type=%s | preferred=%s | model=%s | reason=%s", task_type, route.provider, route.model, route.reason)
+        providers = [route.provider] + [p for p in ("nvidia", "anthropic", "gemini", "groq", "ollama") if p != route.provider]
+        for provider in providers:
+            if provider == "nvidia" and USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+                result = self._request_nvidia_nim(messages)
+            elif provider == "anthropic" and self.use_anthropic and ANTHROPIC_API_KEY:
+                result = self._chat_anthropic(messages)
+            elif provider == "gemini" and self.use_gemini and GEMINI_API_KEY:
+                result = self._chat_gemini(messages)
+            elif provider == "groq" and self.use_groq and GROQ_API_KEY:
+                result = self._chat_groq(messages)
+            elif provider == "ollama":
+                result = self._chat_ollama(messages)
+            else:
+                continue
             if result:
+                logger.info("Model provider selected | provider=%s", provider)
                 return result
-            logger.warning("Anthropic chat failed — falling back to Groq")
-        if self.use_gemini:
-            result = self._chat_gemini(messages)
-            if result:
-                return result
-        if self.use_groq:
-            return self._chat_groq(messages)
-        return self._chat_ollama(messages)
+            logger.warning("Model provider failed | provider=%s | trying next configured provider", provider)
+        return ""
 
     async def achat(self, messages: list) -> str:
         return await asyncio.to_thread(self._chat_sync, messages)

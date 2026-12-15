@@ -65,7 +65,7 @@ async def ceo_agent(task: str, history: list = None) -> dict:
         "Task / Business Idea:\n" + task + "\n"
     )
     logger.info(f"CEO Agent | Task: {task[:80]}...")
-    raw = await llm.agenerate(prompt)
+    raw = await llm.agenerate(prompt, task_type="ceo")
     parsed = extract_json(raw)
     if parsed:
         selected = [d for d in parsed.get("departments", []) if d in VALID_DEPARTMENTS]
