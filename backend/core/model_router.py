@@ -32,13 +32,13 @@ NIM_TASK_TYPES = {
     "routine_debug", "documentation", "classification",
 }
 HIGH_RISK_TERMS = re.compile(
-    r"\\b(security|threat model|architecture|root cause|race condition|"
-    r"data loss|tenant isolation|authentication|authorization|critical review)\\b",
+    r"\b(security|threat model|architecture|root cause|race condition|"
+    r"data loss|tenant isolation|authentication|authorization|critical review)\b",
     re.IGNORECASE,
 )
 COMPLEX_TERMS = re.compile(
-    r"\\b(multi[- ]agent|distributed|concurrency|migration|production incident|"
-    r"system design|refactor|performance bottleneck)\\b",
+    r"\b(multi[- ]agent|distributed|concurrency|migration|production incident|"
+    r"system design|refactor|performance bottleneck)\b",
     re.IGNORECASE,
 )
 
