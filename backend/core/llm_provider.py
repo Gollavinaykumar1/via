@@ -4,6 +4,7 @@
 import asyncio, requests, time, os
 from .config import MODEL_NAME, OLLAMA_URL, REQUEST_TIMEOUT, LLM_MAX_RETRIES, LLM_RETRY_DELAY
 from .logger import logger
+from .model_router import select_model
 # NVIDIA NIM is the preferred primary provider. Existing providers remain fallbacks.
 USE_NVIDIA_NIM = os.getenv("USE_NVIDIA_NIM", "true").strip().lower() == "true"
 NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_NIM_API_KEY", "").strip()
@@ -22,7 +23,7 @@ GROQ_URL      = "https://api.groq.com/openai/v1/chat/completions"
 
 USE_ANTHROPIC     = os.getenv("USE_ANTHROPIC", "false").strip().lower() == "true"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
-ANTHROPIC_MODEL   = os.getenv("ANTHROPIC_MODEL", "claude-3-5-sonnet-20240620").strip()
+ANTHROPIC_MODEL   = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5").strip()
 ANTHROPIC_URL     = "https://api.anthropic.com/v1/messages"
 
 USE_GEMINI        = os.getenv("USE_GEMINI", "false").strip().lower() == "true"
@@ -227,26 +228,28 @@ class LLMProvider:
                     time.sleep(min(self.retry_delay * (2 ** attempt), 10))
         return ""
 
-    def _generate_sync(self, prompt: str) -> str:
-        # NVIDIA NIM is primary; configured legacy providers are ordered fallbacks.
-        if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
-            result = self._request_nvidia_nim([{"role": "user", "content": prompt}])
+    def _generate_sync(self, prompt: str, task_type: str = "general") -> str:
+        route = select_model(prompt, task_type)
+        logger.info("Model route | task_type=%s | preferred=%s | model=%s | reason=%s", task_type, route.provider, route.model, route.reason)
+        providers = [route.provider] + [p for p in ("nvidia", "anthropic", "gemini", "groq", "ollama") if p != route.provider]
+        for provider in providers:
+            if provider == "nvidia" and USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+                result = self._request_nvidia_nim([{"role": "user", "content": prompt}])
+            elif provider == "anthropic" and self.use_anthropic and ANTHROPIC_API_KEY:
+                result = self._generate_anthropic(prompt)
+            elif provider == "gemini" and self.use_gemini and GEMINI_API_KEY:
+                result = self._generate_gemini(prompt)
+            elif provider == "groq" and self.use_groq and GROQ_API_KEY:
+                result = self._generate_groq(prompt)
+            elif provider == "ollama":
+                result = self._generate_ollama(prompt)
+            else:
+                continue
             if result:
+                logger.info("Model provider selected | provider=%s", provider)
                 return result
-            logger.warning("NVIDIA NIM unavailable — trying configured fallback providers")
-        if self.use_anthropic:
-            result = self._generate_anthropic(prompt)
-            if result:
-                return result
-        if self.use_gemini:
-            result = self._generate_gemini(prompt)
-            if result:
-                return result
-        if self.use_groq:
-            result = self._generate_groq(prompt)
-            if result:
-                return result
-        return self._generate_ollama(prompt)
+            logger.warning("Model provider failed | provider=%s | trying next configured provider", provider)
+        return ""
 
     def generate(self, prompt: str) -> str:
         return self._generate_sync(prompt)
@@ -389,26 +392,29 @@ class LLMProvider:
                         time.sleep(5)
         return ""
 
-    def _chat_sync(self, messages: list) -> str:
-        # Keep chat and completion calls on the same primary/fallback policy.
-        if USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
-            result = self._request_nvidia_nim(messages)
+    def _chat_sync(self, messages: list, task_type: str = "general") -> str:
+        task_text = "\\n".join(str(m.get("content", "")) for m in messages if isinstance(m, dict))
+        route = select_model(task_text, task_type)
+        logger.info("Model route | task_type=%s | preferred=%s | model=%s | reason=%s", task_type, route.provider, route.model, route.reason)
+        providers = [route.provider] + [p for p in ("nvidia", "anthropic", "gemini", "groq", "ollama") if p != route.provider]
+        for provider in providers:
+            if provider == "nvidia" and USE_NVIDIA_NIM and NVIDIA_NIM_API_KEY:
+                result = self._request_nvidia_nim(messages)
+            elif provider == "anthropic" and self.use_anthropic and ANTHROPIC_API_KEY:
+                result = self._chat_anthropic(messages)
+            elif provider == "gemini" and self.use_gemini and GEMINI_API_KEY:
+                result = self._chat_gemini(messages)
+            elif provider == "groq" and self.use_groq and GROQ_API_KEY:
+                result = self._chat_groq(messages)
+            elif provider == "ollama":
+                result = self._chat_ollama(messages)
+            else:
+                continue
             if result:
+                logger.info("Model provider selected | provider=%s", provider)
                 return result
-            logger.warning("NVIDIA NIM chat unavailable — trying configured fallback providers")
-        if self.use_anthropic:
-            result = self._chat_anthropic(messages)
-            if result:
-                return result
-        if self.use_gemini:
-            result = self._chat_gemini(messages)
-            if result:
-                return result
-        if self.use_groq:
-            result = self._chat_groq(messages)
-            if result:
-                return result
-        return self._chat_ollama(messages)
+            logger.warning("Model provider failed | provider=%s | trying next configured provider", provider)
+        return ""
 
     async def achat(self, messages: list) -> str:
         return await asyncio.to_thread(self._chat_sync, messages)
