@@ -95,6 +95,20 @@ VIA uses NVIDIA NIM as its preferred primary model provider when `NVIDIA_NIM_API
 Configure `USE_NVIDIA_NIM=true`, `NVIDIA_NIM_API_KEY`, and optionally `NVIDIA_NIM_MODEL`, `NVIDIA_NIM_URL`, `NVIDIA_NIM_TEMPERATURE`, and `NVIDIA_NIM_MAX_TOKENS`. Leave the key empty to keep NIM inactive and use the configured fallback chain. Claude and Gemini are optional; they are not required when NIM is configured.
 
 See the [NVIDIA NIM API reference](https://docs.nvidia.com/nim/large-language-models/latest/api-reference.html) and the [Nemotron 3.5 Lightning model endpoint](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b).
+## Task-aware model router
+
+VIA selects a preferred model by task type and risk, then falls back through configured providers if the preferred provider is unavailable or returns an error.
+
+- CEO planning, architecture, security review, complex debugging, and final review prefer Claude (ANTHROPIC_MODEL, default claude-opus-5-5).
+- Frontend, backend, database, routine implementation, and documentation tasks prefer NVIDIA NIM (default nvidia/nemotron-3.5-lightning-30b-a3b).
+- General tasks use NVIDIA NIM by default; high-risk keywords and long prompts prefer Claude.
+- Fallback order after the preferred provider: NVIDIA NIM, Anthropic, Gemini, Groq, then local Ollama, skipping providers without configured credentials (Ollama remains the local final fallback).
+- Routing is deterministic and logged with task type, preferred provider, model, and selection reason. Logs never include API keys.
+
+Configure USE_NVIDIA_NIM=true and NVIDIA_NIM_API_KEY; configure USE_ANTHROPIC=true and ANTHROPIC_API_KEY to enable Claude routing. Use VIA_MODEL_ROUTING_MODE=auto for task-aware routing, or nvidia / claude to force a preferred provider. A forced preference still falls back if that provider is not configured or fails. Provider keys must be stored in local or deployment secrets, never committed.
+
+The router is a preference and fallback policy, not a guarantee that the selected provider was used. Check provider-selection logs and inference tests to confirm actual execution. NVIDIA's API uses the OpenAI-compatible chat-completions endpoint; see https://docs.api.nvidia.com/nim/reference/llm-apis. Anthropic model IDs are versioned; see https://platform.claude.com/docs/en/models/overview.
+
 ## Environment and secrets
 
 - Never commit `.env`, API tokens, database credentials, JWT secrets, or private keys.
